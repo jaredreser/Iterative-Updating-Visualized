@@ -6,6 +6,8 @@ import {createBrain,startingOpacity} from '../brain.js';
 import {bayAngle,wallDistance,walkRadius,plateSize,plateHeight,destination} from '../rotunda.js';
 import {walk,eyeHeight,turnTarget} from '../navigation.js';
 import {ensembleAt,phaseAt,ensemblePlacement} from '../ensembles.js';
+import {corticalSites} from '../cortical-sites.js';
+import {createNeurons} from '../neurons.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,`Expected ${expected}, got ${actual}`);
 assert.equal(walkRadius,15.5);
@@ -76,6 +78,88 @@ for(let ms=0;ms<=81000;ms+=5){
 }
 console.log('Four active ensembles advance one letter at a time through two alphabet cycles.');
 
+assert.equal(corticalSites.length,alphabet.length);
+const uniqueSites=new Set();
+for(const [i,sites] of corticalSites.entries()){
+  assert.equal(sites.length,5,alphabet[i]);
+  for(const site of sites){
+    assert.equal(site.length,3);
+    assert.ok(site.every(Number.isFinite));
+    uniqueSites.add(site.join(','));
+  }
+  assert.ok(sites.some(([x])=>x<0)&&sites.some(([x])=>x>0),alphabet[i]+' must span both hemispheres');
+}
+assert.equal(uniqueSites.size,130);
+
+// Drive the same renderer used by the gallery without a GL context.
+const layer=createNeurons(null);
+const [arbor,bodies]=layer.group.children;
+const uniforms=bodies.material.uniforms;
+assert.equal(arbor.material.uniforms.roles,uniforms.roles);
+assert.equal(bodies.geometry.instanceCount,130);
+assert.ok(arbor.geometry.instanceCount>130*50);
+for(const name of ['startPoint','endPoint','detail']){
+  assert.ok(arbor.geometry.getAttribute(name).array.every(Number.isFinite));
+}
+const soma=bodies.geometry.getAttribute('disc');
+const codes=bodies.geometry.getAttribute('code');
+const eye=new T.PerspectiveCamera(60,1364/936,.05,94);
+eye.position.set(0,1.64,14.82);
+eye.rotation.x=.211;
+eye.updateMatrixWorld();
+const pivot=new T.Group();
+pivot.position.y=6.32;
+let previousCells=new Set();
+for(let step=0;step<=52;step++){
+  const state=ensembleAt(step);
+  layer.setState(state);
+  const roles=uniforms.roles.value;
+  const currentCells=new Set();
+  for(let i=0;i<130;i++){
+    const code=Math.floor(i/5),letter=alphabet[code];
+    const expected=state.active.includes(letter);
+    assert.equal(roles[code]>=2,expected);
+    assert.equal(roles[code]===1,letter===state.previous||letter===state.next);
+    if(expected)currentCells.add(i);
+  }
+  assert.equal(currentCells.size,20);
+  if(step)assert.equal([...currentCells].filter(i=>previousCells.has(i)).length,15);
+  previousCells=currentCells;
+  // Keep all twenty active labels visible under rotation. The same
+  // camera and starting yaw are used at the entrance to the gallery.
+  pivot.rotation.y=-1.27+step*3*Math.PI/62;
+  layer.update(pivot,eye,1364,936,0,true);
+  assert.ok(layer.group.quaternion.equals(pivot.quaternion));
+  for(const i of currentCells){
+    assert.equal(codes.getX(i),Math.floor(i/5));
+    assert.ok(Math.abs(soma.getX(i))+soma.getZ(i)<682);
+    assert.ok(Math.abs(soma.getY(i))+soma.getZ(i)<468);
+    assert.ok(soma.getZ(i)>=12&&soma.getW(i)===1);
+  }
+}
+layer.setState(ensembleAt(0));
+layer.update(pivot,eye,1364,936,0,true);
+assert.equal(uniforms.roles.value[0],2);
+assert.equal(uniforms.roles.value[25],0);
+console.log('Verified all 130 cell assignments and two cycles with 20 active cells and 15 retained at every update.');
+
+function checkCorticalSites(geometry,model){
+  // Keep the surface in brain-local coordinates. An oblique ray avoids
+  // shared vertices on the quantized mesh. Inside points cross it an odd number of times.
+  const cortex=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));
+  const ray=new T.Raycaster();
+  ray.ray.direction.set(1,Math.SQRT2,Math.sqrt(3)).normalize();
+  for(const [i,sites] of corticalSites.entries()){
+    for(const site of sites){
+      ray.ray.origin.fromArray(site);
+      const hits=ray.intersectObject(cortex,false);
+      assert.equal(hits.length%2,1,`${model} cortex excludes ${alphabet[i]} site [${site}]`);
+    }
+  }
+  cortex.material.dispose();
+  console.log(model,'cortex contains all 130 distinct sites across 26 bilateral ensembles.');
+}
+
 const root=new URL('../',import.meta.url);
 const read=path=>readFile(new URL(path,root));
 const json=async path=>JSON.parse(await read(path));
@@ -118,6 +202,7 @@ for(const compact of [false,true]){
     assert.equal(g.index.count%3,0);
   }
   assert.equal(faces,compact?48400:153300);
+  checkCorticalSites(parts.at(-1).geometry,compact?'Compact':'Full');
   const box=new T.Box3().setFromObject(brain);
   assert.ok(box.min.y>.63 && box.max.y>11);
   console.log(compact?'Compact':'Full', faces, 'triangles, bounds and surface attributes verified');

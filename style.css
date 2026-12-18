@@ -105,11 +105,9 @@ kbd.down{color:#151515;background:var(--paper)}
 .token{font:700 52px 'Cormorant Garamond',Georgia,serif}
 .token circle{fill:#fafafa;stroke:#242424;stroke-width:1.75}
 .token circle+circle{fill:none;stroke:none}
-.token.inactive{fill:#797979}
-.token.inactive circle:first-child{fill:#e7e7e7;stroke:#aaa;stroke-dasharray:3 3}
-.token.next{fill:#fff}
-.token.next circle:first-child{fill:url(#ink);stroke:#393939}
-.token.next circle+circle{stroke:#eee;stroke-width:1}
+.token.inactive,.token.next{fill:#fff}
+.token.inactive circle:first-child,.token.next circle:first-child{fill:#000;stroke:#000}
+.token.inactive circle+circle,.token.next circle+circle{stroke:#eee;stroke-width:1}
 .roles{font:700 15px 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:2.3px;fill:#232323}
 .roles text:first-child,.roles text:last-child{font-size:14px;letter-spacing:1.25px;fill:#545454}
 #ensembles:enabled{pointer-events:auto;cursor:pointer}

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {createBrain} from './brain.js';
+import {createNeurons,letterAtlas} from './neurons.js';
 import {makeRoom,destination} from './rotunda.js';
 import {walk,eyeHeight,turnTarget} from './navigation.js';
 import {createEnsembles} from './ensembles.js';
@@ -54,9 +55,12 @@ async function main(){
   const backdrop=new T.WebGLRenderTarget(1,1,{
     samples:compact?0:2,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   });
-  const [room,brain]=await Promise.all([makeRoom(scene,bays),createBrain(compact,backdrop.texture)]);
+  const [room,brain,atlas]=await Promise.all([
+    makeRoom(scene,bays),createBrain(compact,backdrop.texture),letterAtlas()
+  ]);
+  const neurons=createNeurons(atlas);
   const moving=new T.Scene();
-  moving.add(brain);
+  moving.add(brain,neurons.group);
   // Once the viewer stops walking, keep the opaque architecture in a
   // texture. Only the sculpture needs to animate.
 
@@ -70,7 +74,11 @@ async function main(){
   let sync, ready=false;
   renderer.autoClear=false;
   const initialY=brain.rotation.y;
-  const panel=$('ensembles'), ensembles=createEnsembles(panel);
+  let activityChanged=false;
+  const panel=$('ensembles'), ensembles=createEnsembles(panel,state=>{
+    neurons.setState(state);
+    activityChanged=true;
+  });
   const initial={x:0,z:14.82,yaw:0,pitch:.211};
   const view={...initial};
   let simulationTime=performance.now();
@@ -339,7 +347,6 @@ async function main(){
     requestAnimationFrame(frame);
     if(suspended||document.hidden)return;
     integrate(now);
-    if(ready&&!paused)ensembles.tick(now);
     if(sync) {
       const result=context.clientWaitSync(sync,0,0);
       if(result===context.TIMEOUT_EXPIRED)return;
@@ -348,12 +355,17 @@ async function main(){
     const delta=last?now-last:16.67;
     if(last && delta<(touch?30:15.3))return;
     last=now;
+    // Commit the row and all five cells of the incoming and outgoing
+    // ensembles on the same rendered frame, even after a slow frame.
+    if(ready&&!paused)ensembles.tick(now);
     if(showUntil && now>=showUntil){hideHover();showUntil=0}
     if(!paused){
       brain.rotation.y=wrap(brain.rotation.y+Math.min(delta,500)*.001*Math.PI/62);
-    } else if(!dirty&&!mirrorDirty&&!opacityChanged) return;
+    } else if(!dirty&&!mirrorDirty&&!opacityChanged&&!activityChanged) return;
     opacityChanged=false;
     if(dirty)aim();
+    neurons.update(brain,camera,innerWidth,innerHeight,activityChanged?0:delta*.001,paused);
+    activityChanged=false;
     // The floor reflects only the room. Never draw a second brain.
     if(mirrorDirty && (now-lastReflection>(software?420:62)||!dirty)){
       renderer.autoClear=true;

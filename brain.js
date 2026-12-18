@@ -50,7 +50,7 @@ void main(){
 }`;
 
 // Neutral smoky glass. The anatomical silhouette and the sulci take most
-// of the ink. Broad faces transmit the gallery and future neuron layer.
+// of the ink. Broad faces transmit the gallery and cortical neuron layer.
 // No environment map, specular highlights or internal reflections.
 export const startingOpacity=.15;
 const fragmentShader = `

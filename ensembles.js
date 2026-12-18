@@ -47,7 +47,7 @@ export function ensemblePlacement(camera,{w,h,top,bottom,clearMiddle}){
   return {width,left,y:y-halfH};
 }
 
-export function createEnsembles(panel){
+export function createEnsembles(panel,onChange=()=>{}){
   const slots=[];
   const row=panel.querySelector('.sequence');
   for(let i=0;i<6;i++){
@@ -60,7 +60,9 @@ export function createEnsembles(panel){
   function paint(step,offset){
     if(step===current&&offset===priorOffset)return;
     if(step!==current){
-      const {previous,active,next}=ensembleAt(step);
+      const state=ensembleAt(step);
+      const {previous,active,next}=state;
+      onChange(state,step);
       const letters=[previous,...active,next];
       slots.forEach((el,i)=>el.querySelector('text').textContent=letters[i]);
       panel.setAttribute('aria-label',(previous?'Inactive '+previous+'. ':'')+
