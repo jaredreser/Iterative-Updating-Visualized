@@ -11,7 +11,7 @@ const index=letter=>letter.charCodeAt(0)-65;
 export function assignRoles(roles,{previous,active,next}){
   roles.fill(REST);
   if(previous)roles[index(previous)]=FLANK;
-  roles[index(next)]=FLANK;
+  if(next)roles[index(next)]=FLANK;
   for(const letter of active)roles[index(letter)]=ACTIVE;
   if(previous)roles[index(active.at(-1))]=ENTERING;
 }

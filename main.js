@@ -3,7 +3,8 @@ import {createBrain} from './brain.js';
 import {createNeurons,letterAtlas} from './neurons.js';
 import {makeRoom,destination} from './rotunda.js';
 import {walk,eyeHeight,turnTarget} from './navigation.js';
-import {createEnsembles} from './ensembles.js';
+import {createEnsembles,entranceView} from './ensembles.js';
+import {createNarrative} from './narrative.js';
 import {createReader} from './reader.js';
 
 const $=id=>document.getElementById(id);
@@ -74,11 +75,15 @@ async function main(){
   let sync, ready=false;
   renderer.autoClear=false;
   const initialY=brain.rotation.y;
+  const showLine=createNarrative({
+    jump:i=>{pause(true);ensembles.seek(i)},
+    suspend:v=>suspend(v)
+  });
   let activityChanged=false;
   const panel=$('ensembles'), ensembles=createEnsembles(panel,state=>{
     neurons.setState(state);
     activityChanged=true;
-  });
+  },showLine);
   const initial={x:0,z:14.82,yaw:0,pitch:.211};
   const view={...initial};
   let simulationTime=performance.now();
@@ -114,8 +119,10 @@ async function main(){
   function layout(){
     const w=innerWidth, h=innerHeight;
     camera.aspect=w/h;
-    const a=camera.aspect;
-    camera.fov=Math.min(103,Math.max(60,2*Math.atan(.468/a)*180/Math.PI));
+    const opening=entranceView(w,h,ensembles.resize());
+    if(view.pitch===initial.pitch)view.pitch=opening.pitch;
+    initial.pitch=opening.pitch;
+    camera.fov=opening.fov;
     camera.updateProjectionMatrix();
     // Cap fill rate independently of hardware pixel density on high-DPI screens.
     const pixelLimit=touch?1400000:2350000;
@@ -124,7 +131,6 @@ async function main(){
     renderer.getDrawingBufferSize(size);
     backdrop.setSize(size.x,size.y);
     room.resize(size.x,size.y);
-    ensembles.resize();
     dirty=mirrorDirty=true;
   }
   layout();window.addEventListener('resize',layout);
@@ -165,7 +171,10 @@ async function main(){
   }
   function turn(){
     integrate(performance.now());
-    animateTo(turnTarget(view));
+    const goal=turnTarget(view);
+    if(view.x*Math.sin(goal.yaw)+view.z*Math.cos(goal.yaw)>6)
+      goal.pitch+=initial.pitch-.211;
+    animateTo(goal);
   }
   $('turn').onclick=$('turnMobile').onclick=turn;
   $('home').onclick=()=>{
@@ -187,8 +196,8 @@ async function main(){
     $('pause').classList.toggle('stopped',v);
     if(v)ensembles.freeze();
     panel.disabled=!v;
-    panel.title=v?'Advance one ensemble (N)':'';
-    const text=(v?'Resume':'Pause')+' ensembles and rotation';
+    panel.title=v?'Next memory state (N)':'';
+    const text=(v?'Resume':'Pause')+' story and rotation';
     $('pause').title=text+' (P)';$('pause').setAttribute('aria-label',text);
     dirty=true;
   }

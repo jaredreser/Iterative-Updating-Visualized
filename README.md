@@ -6,15 +6,17 @@ Walk through a monochrome classical rotunda built in Three.js and explore a gall
 
 From the repository root, run `python3 -m http.server 8000` and open [the gallery](http://localhost:8000/) in a WebGL 2 browser. The project uses native ES modules. All diagrams, models, fonts and libraries are served locally. No npm install or build is required.
 
-## The ensemble sequence
+## Five More Minutes
 
-Each letter A through Z identifies five neurons distributed across both hemispheres. At the start, A, B, C and D are active. Look for the 20 white cell bodies with black letters and dark branching processes. The smaller, dimmer cells are at rest.
+The story starts in bed in the dark. All four opening ensembles are active together as the sleeper thinks about the alarm, the bed, the chair and the door. The underlined word follows the current line. Longer thoughts get more reading time.
 
-The first and sixth circles below the brain are black. The left circle starts empty, and E is next on the right. Every three seconds the letters slide one place to the left. At the first update all five A neurons go quiet and all five E neurons activate together. B, C and D stay active. A appears in the left circle and F appears on the right. Each step keeps three ensembles active, even as Z wraps to A.
+The row shows the last item to leave in a black circle on the left, four active items in white and the next item in black on the right. Five neurons across the two hemispheres represent each letter. At the first change, Chair drops out and Early joins Alarm, Bed and Door. The five C cells dim and the five E cells light up. The other 15 active neurons stay active.
 
-The animation illustrates distributed ensembles in the iterative updating model. Cell positions, branching patterns and the three-second timing are illustrative. The letters do not designate measured cortical locations.
+The story follows 23 memory states. Getting ready, Leave and Quarter to nine each persist across eight consecutive states. The train of thought returns to the bedroom when the phone vibrates. At the final line, Wake up, X button, Yesterday and Snooze are active. None of the original four items remains. After a pause for the last line, replay starts a fresh episode at Alarm.
 
-The row is anchored beneath the brain and always faces the viewer. When you walk underneath or look away it moves to the foot of the screen. Pausing holds a complete set so you can inspect the transition without interrupting your walk. The sequence and the brain both pause while you read a diagram or open Help.
+Tap **Five More Minutes** to read all 26 lines and the sets they belong to. Select any line to pause on that thought and inspect the neurons. The playback controls beside the title go one thought at a time. The large letter row advances a full memory state when paused. Use Play to continue walking through the story.
+
+The positions of the cells, their branching patterns and the time spent on each line illustrate the iterative updating model. The letters have no measured cortical locations in this demonstration.
 
 ## Explore
 
@@ -27,22 +29,25 @@ The row is anchored beneath the brain and always faces the viewer. When you walk
 | Read a diagram | Click it or press F to browse | Tap it or use the grid icon |
 | Change brain opacity | Eye button and slider | Eye button and slider |
 | Stop or resume the sequence and rotation | P or the pause control | Pause control |
-| Advance one ensemble | N, or click the letters while paused | Pause, then tap the letters |
+| Inspect a single thought | Use the previous or next control beside the title | Tap the previous or next control |
+| Read the story and jump to any line | Click the story title and select a line | Tap the story title and select a line |
+| Advance one memory state | N, or click the letters while paused | Pause, then tap the letters |
 | Reset camera and sequence | H, then Reset view and ensembles | Help, then Reset view and ensembles |
 
-Press R to restart just the sequence at A. The brain starts at 15% opacity. Move the slider down to zero to see the neurons alone. It also works while rotation is paused. Hold Shift to walk faster. The figure index accepts a number or search text. In the reader, use the left and right arrow keys or swipe to change diagrams. Select **View on wall** to move to the corresponding exhibit. Reduced-motion preferences pause both animations by default.
+Press R to restart the story at Alarm. The brain starts at 15% opacity. Move the slider down to zero to see the neurons alone. It also works while rotation is paused. Hold Shift to walk faster. The figure index accepts a number or search text. In the reader, use the left and right arrow keys or swipe to change diagrams. Select **View on wall** to move to the corresponding exhibit. Reduced-motion preferences pause both animations by default.
 
 ## Scene
 
 - `main.js` manages input and the first-person camera. The scene caches stationary architecture and caps drawing resolution. The renderer sleeps while the reader is open.
 - `navigation.js` moves the viewer relative to their heading. You can cross the plinth, walk under the sculpture or follow the edge of the room inside the columns.
-- `ensembles.js` computes the active set, projects its position and shifts the SVG letters left. The same state change drives the row and cortical activity, including pause, single steps and reset.
+- `story.js` holds the words, thoughts, exact memory sets and display times. `narrative.js` connects the current thought, full story and playback controls.
+- `ensembles.js` identifies the incoming and outgoing letters by comparing adjacent states. Only items that change position slide left. The row and the cortical activity share one timeline, including pause, single steps and restart.
 - `cortical-sites.js` stores 130 cell centers in local brain coordinates. `neurites.js` builds deterministic, tapering 3D branches. `neurons.js` draws the cells with camera-facing text and reduces label overlap. The cells and branches use two instanced draws between the background diffusion pass and the glass.
 - `rotunda.js` builds a coffered vault with an open oculus, 18 fluted Ionic columns, a stepped plinth and framed exhibits. `marble.js` handles the stone, light and Greek key borders. Each panel maps to the figure numbers in `art/bays.json`. Wall previews use black ink and serif titles on white panels. The reader loads the original light or dark version of each diagram.
 - `brain.js` groups the cortical, deep and cerebellar meshes under a common rotating transform. A depth prepass limits each surface to one visible glass layer. The shader uses the surface angle and ambient visibility to give the folds a fine graphite edge. A separate pass softens the distant architecture inside the silhouette, leaving the internal layer sharp. There are no internal reflections.
 - The full mesh has 153,300 triangles. The compact mesh for touch devices and software rendering has 48,400. Both are in the same local coordinates. Each binary begins with three little-endian unsigned 32-bit values giving vertex count, index count and compressed vertex byte length. Meshoptimizer vertex and index streams follow. Each vertex has four signed 16-bit components. Divide XYZ by 2,048 and ambient visibility by 255. Indices are unsigned 16-bit integers.
 
-Run `node tests/validate.mjs` with Node 20 or newer to verify free movement, alphabet transitions, synchronized activation, cortical placement in both brain meshes, figure coverage and all 53 wall destinations.
+Run `node tests/validate.mjs` with Node 20 or newer to verify free movement, all 26 thoughts, all 23 memory states, synchronized activation, cortical placement in both brain meshes, figure coverage and all 53 wall destinations.
 
 ## Credits
 

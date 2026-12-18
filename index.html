@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f0f0f">
 <title>Iterative Updating Visualized</title>
-<meta name="description" content="Explore 26 lettered ensembles of neurons in a rotating glass brain, surrounded by Jared Reser’s diagrams of working memory.">
+<meta name="description" content="Follow Five More Minutes, a morning train of thought illustrated by 26 ensembles in a rotating glass brain.">
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./reader.css">
+<link rel="stylesheet" href="./story.css">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <link rel="modulepreload" href="./vendor/three.core.min.js">
 </head>
@@ -17,28 +18,28 @@
   <canvas id="world" aria-label="Walkable gallery of Iterative Updating. Move with W A S D, drag to look, and press Space to turn around." tabindex="0"></canvas>
   <div id="vignette"></div>
   <button id="ensembles" type="button" disabled hidden>
-    <svg viewBox="0 0 600 133" aria-hidden="true">
-      <defs>
-        <linearGradient id="stone" x2="0" y2="1">
-          <stop stop-color="#fbfbfb"/><stop offset="1" stop-color="#d7d7d7"/>
-        </linearGradient>
-        <g class="token">
-          <circle r="36.5"/>
-          <circle r="33.5"/>
-          <text y="17" text-anchor="middle"></text>
-        </g>
-      </defs>
-      <rect x="1" y="1" width="598" height="131" rx="6" fill="url(#stone)" stroke="#f4f4f4" stroke-width="2"/>
-      <rect x="5" y="5" width="590" height="123" rx="3" fill="none" stroke="#adadad"/>
-      <g class="sequence"></g>
-      <g class="roles" text-anchor="middle">
-        <text x="51" y="111">Inactive</text>
-        <path d="M114 99v6h80m212 0h80v-6" stroke="#747474" fill="none"/>
-        <text x="301" y="111">Active ensembles</text>
-        <text x="551" y="111">Next</text>
-      </g>
-    </svg>
+    <span class="roles" aria-hidden="true">
+      <span>Inactive</span><span>Active ensembles</span><span>Next</span>
+    </span>
+    <span class="sequence" aria-hidden="true"></span>
   </button>
+  <section id="narrative" aria-label="Train of thought" hidden>
+    <div class="story-bar">
+      <button id="readStory" aria-label="Read all of Five More Minutes" title="Read the full story" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-4-2.6-7-2.6-10-2v15c3-.6 6-.6 10 2 4-2.6 7-2.6 10-2V4c-3-.6-6-.6-10 2v15"/></svg>
+        Five More Minutes
+      </button>
+      <span class="story-rule"></span>
+      <span id="stateNo"></span>
+      <button id="priorLine" title="Previous thought" aria-label="Previous thought">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5v14"/><path fill="currentColor" d="M19 5 9 12l10 7z"/></svg>
+      </button>
+      <button id="nextLine" title="Next thought" aria-label="Next thought">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 5v14"/><path fill="currentColor" d="M5 5l10 7-10 7z"/></svg>
+      </button>
+    </div>
+    <p id="thought" aria-live="polite" aria-atomic="true"></p>
+  </section>
   <div id="status" role="status"><img src="mark.svg" alt=""><span>Opening the gallery</span></div>
   <header id="hud">
     <h1><img alt="" src="./mark.svg"><span>Iterative Updating<small>Visualized</small></span></h1>
@@ -89,19 +90,38 @@
   </div>
   <span id="hover" hidden></span>
 </main>
+<dialog id="storyBook" aria-labelledby="bookTitle">
+  <header>
+    <div><small>A–Z in 23 states</small><h2 id="bookTitle">Five More Minutes</h2></div>
+    <form method="dialog"><button aria-label="Close story" autofocus>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button></form>
+  </header>
+  <div class="pages">
+    <p>Still in bed in the dark, eyes closed, someone rehearses the morning and calculates how much longer they can sleep.</p>
+    <p>Choose a thought to pause the brain at that moment. The first four thoughts share one state. Each new state keeps three of the four active ensembles.</p>
+    <div id="lines"></div>
+    <section class="afterword">
+      <h3>What stays with us?</h3>
+      <p>Getting ready, leaving the house and arriving by a quarter to nine each stay in mind for eight consecutive states. Around those longer thoughts, the details change. The shortcut brings the school to mind, then the traffic at drop-off. The usual route starts to look faster.</p>
+      <p>A vibration brings attention back to the bedroom. By the time the sleeper reaches for snooze, every ensemble from the opening moment has gone quiet.</p>
+      <blockquote>The continuity of thought survives the complete replacement of its constituent representations.</blockquote>
+    </section>
+  </div>
+</dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <form method="dialog"><button class="glass" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
   <h2 id="guide-title">How to explore</h2>
   <p>Walk anywhere on the floor, including up the steps beneath the brain. Turn to the wall to explore Jared Reser’s 53 diagrams.</p>
-  <p>Each letter marks five neurons scattered across the cortex. The four white circles show the active ensembles. Every three seconds, the leftmost active letter moves into the black inactive circle and the next letter joins the four.</p>
-  <p>Pause and tap the letters to step through the sequence. Walk closer to see the smaller labels on resting neurons.</p>
+  <p>Each letter marks five neurons scattered across the cortex. The four white circles show the active ensembles. The left black circle shows which item just left. The right one shows what comes next. Three items stay active through each change.</p>
+  <p>The underlined word follows the current thought. Use the controls by the story title to step through its lines. Select <b>Five More Minutes</b> to read the whole story or jump to a thought. Pause and tap the letters to step through memory states.</p>
   <dl class="desktop">
     <dt>A / D</dt><dd>Step left or right</dd>
     <dt>W / S</dt><dd>Move forward or backward</dd>
     <dt>Drag or I J K L</dt><dd>Look around</dd>
     <dt>Space</dt><dd>Face the brain or the wall</dd>
     <dt>P</dt><dd>Pause or resume the scene</dd>
-    <dt>N / R</dt><dd>Step once / restart at A</dd>
+    <dt>N / R</dt><dd>Next state / restart the story</dd>
     <dt>F</dt><dd>Browse all figures</dd>
   </dl>
   <p class="touch">Use the left thumbstick to walk. Drag anywhere else to look. Tap the curved arrow to turn between the brain and the wall.</p>

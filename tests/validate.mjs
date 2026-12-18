@@ -5,7 +5,8 @@ import * as T from '../vendor/three.module.min.js';
 import {createBrain,startingOpacity} from '../brain.js';
 import {bayAngle,wallDistance,walkRadius,plateSize,plateHeight,destination} from '../rotunda.js';
 import {walk,eyeHeight,turnTarget} from '../navigation.js';
-import {ensembleAt,phaseAt,ensemblePlacement} from '../ensembles.js';
+import {ensembleAt,phaseAt,ensemblePlacement,entranceView} from '../ensembles.js';
+import {story,states,ending,cues,duration,lineFor} from '../story.js';
 import {corticalSites} from '../cortical-sites.js';
 import {createNeurons} from '../neurons.js';
 
@@ -52,31 +53,59 @@ for(const yaw of [0,Math.PI]){
 }
 console.log('Free walking, diagonal speed, turning, dais height and the outer boundary verified.');
 
-const initial=ensembleAt(0);
-assert.deepEqual(initial,{previous:'',active:['A','B','C','D'],next:'E'});
-assert.deepEqual(ensembleAt(1),{previous:'A',active:['B','C','D','E'],next:'F'});
-assert.deepEqual(ensembleAt(26),{...initial,previous:'Z'});
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-let last=initial;
-for(let step=1;step<=52;step++){
+const words=[
+  'Alarm','Bed','Chair','Door','Early','Five minutes','Getting ready','Hair','Iron',
+  'Jacket','Keys','Leave','Meeting','Nine','Office','Parking','Quarter to nine',
+  'Rush hour','Shortcut','Traffic','Usual route','Vibration','Wake up','X button',
+  'Yesterday','Zzz · Snooze'
+];
+assert.deepEqual(story.map(item=>item.letter),[...alphabet]);
+assert.deepEqual(story.map(item=>item.word),words);
+for(const {letter,thought} of story)
+  assert.ok(typeof thought==='string'&&thought.trim().length>0,'Missing thought for '+letter);
+assert.equal(new Set(story.map(item=>item.thought)).size,26);
+assert.equal(story[0].thought,'There’s my alarm.');
+assert.equal(story.at(-1).thought,'Better hit snooze again. Just in case.');
+assert.equal(ending,'I’ll get up before it goes off.');
+
+// These rows follow the supplied sequence. The outgoing item can occupy
+// any active position, so a rolling alphabetical window would be wrong.
+const expectedStates=[
+  'ABCD','ABDE','ABEF','BEFG','BFGH','FGHI','FGIJ','FGJK',
+  'GJKL','GKLM','GLMN','LMNO','LMOP','LMPQ','LPQR','LQRS',
+  'QRST','QSTU','QTUV','QUVW','QVWX','VWXY','WXYZ'
+];
+assert.deepEqual(states,expectedStates);
+assert.equal(phaseAt(0).step,0);
+assert.equal(cues.length,story.length);
+assert.ok(lineFor(25).endsWith(ending));
+for(let i=0;i<story.length;i++){
+  const {start,end}=cues[i];
+  assert.equal(start,i?cues[i-1].end:0);
+  assert.ok(end-start>=3000);
+  for(const t of [start,end-1,start+duration]){
+    const phase=phaseAt(t);
+    assert.equal(phase.step,Math.max(0,i-3));
+    assert.equal(phase.cue,i);
+    assert.ok(ensembleAt(phase.step).active.includes(story[i].letter));
+  }
+}
+assert.equal(phaseAt(duration).cue,0);
+for(const [step,row] of expectedStates.entries()){
   const current=ensembleAt(step);
-  assert.equal(current.previous,last.active[0]);
-  assert.deepEqual(current.active,[...last.active.slice(1),last.next]);
-  assert.equal(current.next,alphabet[(step+4)%26]);
-  last=current;
+  const before=expectedStates[step-1]??'';
+  assert.deepEqual(current.active,[...row]);
+  assert.equal(current.previous,[...before].find(letter=>!row.includes(letter))??'');
+  assert.equal(current.next,alphabet[step+4]??'');
+  if(step){
+    assert.equal(current.active.filter(letter=>before.includes(letter)).length,3);
+    assert.deepEqual(current.active.filter(letter=>!before.includes(letter)),[ensembleAt(step-1).next]);
+  }
 }
-// Slot positions must remain continuous through the simultaneous change
-// of roles, including while the alphabet wraps from Z to A.
-let prior=0;
-for(let ms=0;ms<=81000;ms+=5){
-  const {step,offset}=phaseAt(ms);
-  assert.ok(Math.abs(offset)<=.5);
-  const position=step-offset;
-  assert.ok(position>=prior&&position-prior<.013);
-  if(ms%3000===0)near(position,ms/3000);
-  prior=position;
-}
-console.log('Four active ensembles advance one letter at a time through two alphabet cycles.');
+for(const letter of 'GLQ')assert.equal(states.filter(row=>row.includes(letter)).length,8);
+assert.deepEqual(ensembleAt(23),{previous:'',active:['A','B','C','D'],next:'E'});
+console.log('Five More Minutes has 26 thoughts, 23 exact working-memory states and a clean restart.');
 
 assert.equal(corticalSites.length,alphabet.length);
 const uniqueSites=new Set();
@@ -110,24 +139,28 @@ eye.updateMatrixWorld();
 const pivot=new T.Group();
 pivot.position.y=6.32;
 let previousCells=new Set();
-for(let step=0;step<=52;step++){
+for(let step=0;step<=expectedStates.length;step++){
   const state=ensembleAt(step);
   layer.setState(state);
   const roles=uniforms.roles.value;
   const currentCells=new Set();
   for(let i=0;i<130;i++){
     const code=Math.floor(i/5),letter=alphabet[code];
-    const expected=state.active.includes(letter);
+    const expected=expectedStates[step%expectedStates.length].includes(letter);
     assert.equal(roles[code]>=2,expected);
     assert.equal(roles[code]===1,letter===state.previous||letter===state.next);
+    assert.equal(roles[code]===3,step>0&&step<expectedStates.length&&letter===alphabet[step+3]);
     if(expected)currentCells.add(i);
   }
   assert.equal(currentCells.size,20);
-  if(step)assert.equal([...currentCells].filter(i=>previousCells.has(i)).length,15);
+  // WXYZ to ABCD is a replay boundary. Only the 22 narrative updates
+  // preserve three ensembles, while replay replaces all four.
+  const retained=[...currentCells].filter(i=>previousCells.has(i)).length;
+  assert.equal(retained,step>0&&step<expectedStates.length?15:0);
   previousCells=currentCells;
   // Keep all twenty active labels visible under rotation. The same
   // camera and starting yaw are used at the entrance to the gallery.
-  pivot.rotation.y=-1.27+step*3*Math.PI/62;
+  pivot.rotation.y=-1.27+step*2*Math.PI/expectedStates.length;
   layer.update(pivot,eye,1364,936,0,true);
   assert.ok(layer.group.quaternion.equals(pivot.quaternion));
   for(const i of currentCells){
@@ -141,7 +174,7 @@ layer.setState(ensembleAt(0));
 layer.update(pivot,eye,1364,936,0,true);
 assert.equal(uniforms.roles.value[0],2);
 assert.equal(uniforms.roles.value[25],0);
-console.log('Verified all 130 cell assignments and two cycles with 20 active cells and 15 retained at every update.');
+console.log('All 130 cell assignments verified with 20 active cells per state and 15 retained at each story update.');
 
 function checkCorticalSites(geometry,model){
   // Keep the surface in brain-local coordinates. An oblique ray avoids
@@ -210,24 +243,40 @@ for(const compact of [false,true]){
 globalThis.fetch=nativeFetch;
 const camera=new T.PerspectiveCamera(60,1.5,.05,94);
 // Walk a full circle on each screen, looking toward and away from the brain.
-for(const [w,h] of [[1364,936],[390,844],[844,390],[320,568],[1024,768]]){
-  const layout={w,h,top:80,bottom:h-135,clearMiddle:w<1200?[128,w-148]:null};
+for(const [w,h,panelWidth,height,bottom] of [
+  [1364,936,655,145,730],[390,844,374,114,583],[844,390,397,104,378],
+  [320,568,304,96,344],[1024,768,560,132,513]
+]){
+  const layout={w,h,top:80,bottom,width:panelWidth,height};
   camera.aspect=w/h;
-  camera.fov=Math.min(103,Math.max(60,2*Math.atan(.468/camera.aspect)*180/Math.PI));
+  const opening=entranceView(w,h,layout);
+  camera.fov=opening.fov;
   camera.updateProjectionMatrix();
+  camera.position.set(0,1.64,14.82);
+  camera.rotation.set(opening.pitch,0,0,'YXZ');
+  camera.updateMatrixWorld();
+  const rowTop=ensemblePlacement(camera,layout).y;
+  for(const [i,cue] of cues.entries()){
+    layer.setState(ensembleAt(cue.step));
+    pivot.rotation.y=-1.27+cue.start*.001*Math.PI/62;
+    layer.update(pivot,camera,w,h,0,true);
+    for(let c=0;c<130;c++){
+      if(uniforms.roles.value[codes.getX(c)]<2)continue;
+      const pixel=h/2-soma.getY(c);
+      assert.ok(pixel+soma.getZ(c)<rowTop,'Covered label at '+w+' for '+story[i].letter);
+    }
+  }
   for(const radius of [0,3.4,5.4,8,14.82,walkRadius]){
     for(let i=0;i<36;i++){
       const a=i*Math.PI/18;
       camera.position.set(radius*Math.sin(a),eyeHeight(radius,0),radius*Math.cos(a));
       for(const yaw of [0,.57,1.2,Math.PI]){
-        camera.rotation.set(.211,a+yaw,0,'YXZ');
+        camera.rotation.set(opening.pitch,a+yaw,0,'YXZ');
         camera.updateMatrixWorld();
         const {left,width,y}=ensemblePlacement(camera,layout);
         if(yaw===0||yaw===Math.PI)near(left+width/2,w/2);
         assert.ok(left>=0&&left+width<=w&&width>280);
-        assert.ok(y>=layout.top&&y+width*133/600<=h);
-        if(y+width*133/600>layout.bottom)
-          assert.ok(layout.clearMiddle&&left>=layout.clearMiddle[0]&&left+width<=layout.clearMiddle[1]);
+        assert.ok(y>=layout.top&&y+height<=layout.bottom+.01);
       }
     }
   }
@@ -252,7 +301,7 @@ for(let i=0;i<bays.length;i++){
   }
 }
 console.log('All 53 destinations are inside the rotunda and face the requested diagram.');
-for(const file of ['index.html','style.css','reader.css','mark.svg']){
+for(const file of ['index.html','style.css','story.css','reader.css','mark.svg']){
   const source=(await read(file)).toString();
   for(const [,r,g,b] of source.matchAll(/#([\da-f]{2})([\da-f]{2})([\da-f]{2})(?:[\da-f]{2})?\b/ig))
     assert.ok(r===g&&g===b,'Unexpected color in '+file);

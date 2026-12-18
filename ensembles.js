@@ -1,112 +1,146 @@
 import {Vector3,MathUtils} from './vendor/three.module.min.js';
+import {story,states,itemFor,cues,duration} from './story.js';
 
-const interval=3000, slide=620;
-const letter=i=>String.fromCharCode(65+i%26);
 export function ensembleAt(step){
+  const i=step%states.length,active=[...states[i]];
+  const prior=i?[...states[i-1]]:[];
+  const following=i+1<states.length?[...states[i+1]]:[];
   return {
-    previous:step?letter(step-1):'',
-    active:[0,1,2,3].map(i=>letter(step+i)),
-    next:letter(step+4)
+    previous:prior.find(letter=>!active.includes(letter))??'',
+    active,
+    next:following.find(letter=>!active.includes(letter))??''
   };
 }
 
-// Hand off both roles together halfway through the slide. Recycling the
-// invisible end slot here keeps four black letters even during movement.
 export function phaseAt(ms){
-  const step=Math.floor(ms/interval);
-  const t=MathUtils.smoothstep(ms%interval,interval-slide,interval);
-  const advance=t>=.5?1:0;
-  return {step:step+advance,offset:advance-t};
+  const at=ms%duration;
+  return cues.find(cue=>at<cue.end);
 }
 
-// A world-space anchor with screen-facing type. Only the anchor is
-// projected, so even from behind the sculpture the order stays intact.
+// At the entrance the lowest cell centers are 0.157 radians above eye
+// level. Fit the rotating group into the space that remains on short screens.
+export function entranceView(w,h,{top,bottom,height}){
+  const limit=bottom-height-17;
+  const focal=Math.min(w/.936,h*Math.sqrt(3)/2,Math.max(.34*h,(limit-top-16)/.58));
+  return {
+    fov:2*Math.atan(h/(2*focal))*180/Math.PI,
+    pitch:Math.min(.211,.157+Math.atan2(limit-h/2,focal))
+  };
+}
+
+// Project the location of the plinth, keeping the letters readable from
+// either side and clear of both the narration and the movement controls.
 const anchor=new Vector3();
-export function ensemblePlacement(camera,{w,h,top,bottom,clearMiddle}){
+export function ensemblePlacement(camera,{w,h,top,bottom,width,height}){
   const {x,z}=camera.position;
-  const r=Math.hypot(x,z);
   anchor.set(0,.22,0).applyMatrix4(camera.matrixWorldInverse);
-  const distance=-anchor.z;
-  const maxWidth=Math.min(w*.934,Math.max(350,h*.69),650);
-  const dockWidth=Math.min(maxWidth,Math.max(330,h*.39),390);
   let weight=0, px=w/2, py=bottom;
-  if(distance>1){
+  if(-anchor.z>1){
     anchor.applyMatrix4(camera.projectionMatrix);
-    weight=MathUtils.smoothstep(r,2,6)*
+    weight=MathUtils.smoothstep(Math.hypot(x,z),2,6)*
       (1-MathUtils.smoothstep(Math.max(Math.abs(anchor.x),Math.abs(anchor.y)),.91,1.55));
     px=(1+anchor.x)*w/2;
     py=(1-anchor.y)*h/2;
   }
-  const size=Math.min(maxWidth,Math.max(334,h*.56*14.82/Math.max(r,6)));
-  const width=MathUtils.lerp(dockWidth,size,weight), halfH=width*.111;
-  const left=MathUtils.lerp(w/2,MathUtils.clamp(px,width/2+8,w-width/2-8),weight)-width/2;
-  // On a phone in landscape, the row fits between the thumb controls.
-  const clearance=clearMiddle?Math.min(left-clearMiddle[0],clearMiddle[1]-left-width):0;
-  const low=MathUtils.lerp(bottom,h-38,MathUtils.smoothstep(clearance,0,48))-halfH;
-  const y=MathUtils.lerp(low,MathUtils.clamp(py,Math.min(top+halfH,low),low),weight);
-  return {width,left,y:y-halfH};
+  const half=width/2, low=bottom-height;
+  const center=MathUtils.clamp(px,half+8,w-half-8);
+  const left=MathUtils.lerp(w/2,center,weight)-half;
+  const y=MathUtils.lerp(low,MathUtils.clamp(py-height/2,Math.min(top,low),low),weight);
+  return {width,left,y};
 }
 
-export function createEnsembles(panel,onChange=()=>{}){
-  const slots=[];
+export function createEnsembles(panel,onChange,showLine){
   const row=panel.querySelector('.sequence');
-  for(let i=0;i<6;i++){
-    const slot=panel.querySelector('.token').cloneNode(true);
-    slot.setAttribute('class','token '+(i===0?'inactive':i===5?'next':'active'));
-    row.append(slot);
-    slots.push(slot);
-  }
-  let elapsed=0,last=null,current=-1,priorOffset=null;
-  function paint(step,offset){
-    if(step===current&&offset===priorOffset)return;
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const slots=Array.from({length:6},()=>{
+    const el=document.createElement('span');
+    el.className='token';
+    el.innerHTML='<span class="disc"></span><span class="word"></span>';
+    row.append(el);
+    return el;
+  });
+  let elapsed=0,last=null,current=-1,line=-1,letters=[];
+  function paint({step,cue},animate=false){
+    if(cue===line)return;
     if(step!==current){
       const state=ensembleAt(step);
       const {previous,active,next}=state;
-      onChange(state,step);
-      const letters=[previous,...active,next];
-      slots.forEach((el,i)=>el.querySelector('text').textContent=letters[i]);
-      panel.setAttribute('aria-label',(previous?'Inactive '+previous+'. ':'')+
-        'Active ensembles '+active.join(', ')+'. Next '+next+'.');
+      const old=letters;
+      letters=[previous,...active,next];
+      slots.forEach((el,i)=>{
+        const letter=letters[i];
+        el.firstElementChild.textContent=letter;
+        el.lastElementChild.textContent=letter?itemFor(letter).word:'';
+        el.getAnimations().forEach(a=>a.cancel());
+        // The outgoing cell can be anywhere. Move only the words that
+        // actually shifted. Persistent items in the same slot stay still.
+        if(!animate||reduced||step!==current+1||old[i]===letter)return;
+        if(i>0&&i<5){
+          const entering=letter===active[3];
+          const shift=entering?62:100*(old.indexOf(letter)-i);
+          el.animate([
+            {transform:'translateX('+shift+'%)',opacity:entering?0:1},
+            {transform:'translateX(0)',opacity:1}
+          ],{duration:490,easing:'cubic-bezier(.23,.7,.22,1)'});
+        }else{
+          for(const child of el.children)child.animate([{opacity:.28},{opacity:1}],{duration:340});
+        }
+      });
+      const describe=l=>l+' for '+itemFor(l).word;
+      panel.setAttribute('aria-label',(previous?'Inactive '+describe(previous)+'. ':'')+
+        'Active ensembles '+active.map(describe).join(', ')+'.'+(next?' Next '+describe(next)+'.':''));
       current=step;
+      onChange(state);
     }
-    row.setAttribute('transform','translate('+(100*offset)+' 0)');
-    slots[0].style.opacity=String(1+2*Math.min(0,offset));
-    slots[5].style.opacity=String(1-2*Math.max(0,offset));
-    priorOffset=offset;
+    line=cue;
+    slots.forEach((el,i)=>el.classList.toggle('current',letters[i]===story[cue].letter));
+    showLine(cue);
   }
-  slots.forEach((el,i)=>el.setAttribute('transform','translate('+(50+i*100)+' 49)'));
-  function seek(step){
-    elapsed=step*interval;
+  function seek(i){
+    const cue=cues[(i+cues.length)%cues.length];
+    elapsed=cue.start;
     last=null;
-    paint(step,0);
+    paint(cue);
   }
   seek(0);
+  panel.hidden=false;
 
-  let bottom,top,clearMiddle;
+  const narrative=document.getElementById('narrative');
+  let layout,camera;
   function resize(){
-    bottom=document.getElementById('controls').getBoundingClientRect().top-16;
-    top=document.getElementById('hud').getBoundingClientRect().bottom+12;
-    const left=document.getElementById('joystick').getBoundingClientRect();
-    const right=document.getElementById('turnMobile').getBoundingClientRect();
-    clearMiddle=left.width?[left.right+12,right.left-12]:null;
+    const box=panel.getBoundingClientRect(),caption=narrative.getBoundingClientRect();
+    const top=document.getElementById('hud').getBoundingClientRect().bottom+8;
+    const gap=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--story-gap'));
+    const side=matchMedia('(max-height:535px) and (min-width:541px)').matches;
+    const bottom=side?innerHeight-12:caption.top-gap;
+    layout={w:innerWidth,h:innerHeight,width:box.width,height:box.height,top,bottom,side};
+    if(camera)place(camera);
+    return layout;
   }
-  function place(camera){
-    const {left,width,y}=ensemblePlacement(camera,{w:innerWidth,h:innerHeight,top,bottom,clearMiddle});
-    panel.style.width=width.toFixed(2)+'px';
-    panel.style.transform='translate3d('+left.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
-    panel.hidden=false;
+  function place(view){
+    camera=view;
+    const {left,y}=ensemblePlacement(view,layout);
+    // Leave the two lower corners free for thumb controls in landscape.
+    const x=layout.side?(layout.w-layout.width)/2:left;
+    const top=layout.side?layout.bottom-layout.height:y;
+    panel.style.transform='translate3d('+x.toFixed(2)+'px,'+top.toFixed(2)+'px,0)';
   }
+  const observer=new ResizeObserver(resize);
+  observer.observe(narrative);
+  observer.observe(panel);
   return {
-    place,resize,
+    place,resize,seek,
     reset:()=>seek(0),
-    advance:()=>seek(current+1),
-    freeze:()=>seek(current),
+    advance:()=>seek(current===states.length-1?0:current+4),
+    freeze(){
+      last=null;
+      row.getAnimations({subtree:true}).forEach(a=>a.finish());
+    },
     suspend:()=>{last=null},
     tick(now){
-      if(last!==null)elapsed+=now-last;
+      if(last!==null)elapsed=(elapsed+Math.max(0,now-last))%duration;
       last=now;
-      const {step,offset}=phaseAt(elapsed);
-      paint(step,offset);
+      paint(phaseAt(elapsed),true);
     }
   };
 }

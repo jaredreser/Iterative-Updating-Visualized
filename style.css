@@ -99,16 +99,3 @@ kbd.down{color:#151515;background:var(--paper)}
 #hud nav{flex-shrink:0}
 @media(max-width:355px){#hud h1{font-size:16px}#hud nav button.glass{min-width:38px;height:40px}:root{--edge:10px}}
 @media (max-height:490px){#hud h1 img{width:34px}}
-
-#ensembles{position:fixed;left:0;top:0;pointer-events:none;filter:drop-shadow(0 3px 5px #0004)}
-#ensembles svg{display:block;width:100%;height:auto;fill:black;stroke:none;overflow:hidden;border-radius:5px}
-.token{font:700 52px 'Cormorant Garamond',Georgia,serif}
-.token circle{fill:#fafafa;stroke:#242424;stroke-width:1.75}
-.token circle+circle{fill:none;stroke:none}
-.token.inactive,.token.next{fill:#fff}
-.token.inactive circle:first-child,.token.next circle:first-child{fill:#000;stroke:#000}
-.token.inactive circle+circle,.token.next circle+circle{stroke:#eee;stroke-width:1}
-.roles{font:700 15px 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:2.3px;fill:#232323}
-.roles text:first-child,.roles text:last-child{font-size:14px;letter-spacing:1.25px;fill:#545454}
-#ensembles:enabled{pointer-events:auto;cursor:pointer}
-#ensembles:enabled:hover{filter:drop-shadow(0 3px 6px #0007)}
