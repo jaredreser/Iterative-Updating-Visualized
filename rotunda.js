@@ -5,7 +5,7 @@ const tau=Math.PI*2;
 export const bayAngle=i=>(i-5)*tau/18;
 export const wallDistance=17.68;
 export const plateSize=4.72, plateHeight=3.28;
-export const walkway={inside:6.63,outside:15.5};
+export const walkRadius=15.5; // Inside the column bases
 
 // Unit of construction is a metre. The same layout feeds the ray tests,
 // positions for the reader's wall visits and the panels themselves.
@@ -16,9 +16,9 @@ export function destination(bays,number){
   const offset=slot===0||bays[i].length===2?0:(slot===1?-1:1)*plateSize*.25;
   const height=plateHeight+plateSize*(slot===0?.172:-.327);
   const depth=wallDistance-dist;
-  const angle=Math.PI-bayAngle(i)-Math.atan2(offset,depth);
-  return {i,view:{angle,radius:Math.hypot(depth,offset),
-    yaw:Math.PI+Math.atan2(offset,depth),pitch:Math.atan2(height-1.64,dist)}};
+  const a=bayAngle(i), s=Math.sin(a), c=Math.cos(a);
+  return {i,view:{x:depth*s+offset*c,z:-depth*c+offset*s,
+    yaw:-a,pitch:Math.atan2(height-1.64,dist)}};
 }
 
 // Batch shaded reliefs in local space, then instance the complete bay.

@@ -1,6 +1,8 @@
 import * as T from './vendor/three.module.min.js';
 import {createBrain} from './brain.js';
-import {makeRoom, destination, wallDistance, walkway, plateHeight} from './rotunda.js';
+import {makeRoom,destination} from './rotunda.js';
+import {walk,eyeHeight,turnTarget} from './navigation.js';
+import {createEnsembles} from './ensembles.js';
 import {createReader} from './reader.js';
 
 const $=id=>document.getElementById(id);
@@ -65,11 +67,13 @@ async function main(){
     fragmentShader:'varying vec2 v;uniform sampler2D room;void main(){gl_FragColor=texture2D(room,v);}'
   }));
   quad.frustumCulled=false;copy.add(quad);
-  let sync;
+  let sync, ready=false;
   renderer.autoClear=false;
   const initialY=brain.rotation.y;
-  const initial={angle:0,radius:14.82,yaw:0,pitch:.211};
+  const panel=$('ensembles'), ensembles=createEnsembles(panel);
+  const initial={x:0,z:14.82,yaw:0,pitch:.211};
   const view={...initial};
+  let simulationTime=performance.now();
   const keys=new Set(), stick={x:0,y:0,id:null},pointer=new T.Vector2(),ray=new T.Raycaster();
   const keyLabels=[...document.querySelectorAll('#tips kbd')];
   let drag=null, target=null, paused=false, suspended=false, dirty=true, mirrorDirty=true;
@@ -112,16 +116,17 @@ async function main(){
     renderer.getDrawingBufferSize(size);
     backdrop.setSize(size.x,size.y);
     room.resize(size.x,size.y);
+    ensembles.resize();
     dirty=mirrorDirty=true;
   }
   layout();window.addEventListener('resize',layout);
   function aim(){
-    const {angle,radius,yaw,pitch}=view;
-    camera.position.set(radius*Math.sin(angle),1.64,radius*Math.cos(angle));
-    camera.rotation.set(pitch,angle+yaw,0,'YXZ');
+    const {x,z,yaw,pitch}=view;
+    camera.position.set(x,eyeHeight(x,z),z);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
     camera.updateMatrixWorld();
-    const r=14+(radius-6)*1.38;
-    $('arrow').setAttribute('transform','translate('+(40+Math.sin(angle)*r)+' '+(40+Math.cos(angle)*r)+') rotate('+(-(angle+yaw)*180/Math.PI)+')');
+    ensembles.place(camera);
+    $('arrow').setAttribute('transform','translate('+(40+1.8*x)+' '+(40+1.8*z)+') rotate('+(-yaw*180/Math.PI)+')');
   }
   function hideHover(){
     if(hover) hover.material.uniforms.highlight.value=0;
@@ -129,34 +134,34 @@ async function main(){
     hover=null; $('hover').hidden=true;canvas.classList.remove('pointing');
   }
   function stopMoving(){
+    simulationTime=performance.now();
     keys.clear();keyLabels.forEach(k=>k.classList.remove('down'));
     drag=null;canvas.classList.remove('grabbing');
     stick.x=stick.y=0;stick.id=null;$('knob').style.transform='';
     hideHover();
   }
   suspend=state=>{
-    suspended=state;stopMoving();
+    suspended=state;stopMoving();ensembles.suspend();
     if(!state){last=0;dirty=mirrorDirty=true}
   };
   window.addEventListener('blur',stopMoving);
-  document.addEventListener('visibilitychange',()=>{stopMoving();last=0;dirty=true});
+  document.addEventListener('visibilitychange',()=>{stopMoving();ensembles.suspend();last=0;dirty=true});
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();sync=null;suspend(true);error('Graphics paused. Restoring the gallery…')});
   canvas.addEventListener('webglcontextrestored',()=>{status.classList.add('loaded');suspend(false)});
   function animateTo(next){
     hideHover(); const from={...view}, to={...view,...next};
-    to.angle=from.angle+wrap(to.angle-from.angle);
     to.yaw=from.yaw+wrap(to.yaw-from.yaw);
     if(reduced){Object.assign(view,to);target=null}
     else target={from,to,elapsed:0};
     dirty=mirrorDirty=true;
   }
   function turn(){
-    const out=Math.cos(view.yaw)>0;
-    animateTo({yaw:out?Math.PI:0,pitch:out?Math.atan2(plateHeight-1.64,wallDistance-view.radius):Math.atan2(3,view.radius)});
+    integrate(performance.now());
+    animateTo(turnTarget(view));
   }
   $('turn').onclick=$('turnMobile').onclick=turn;
   $('home').onclick=()=>{
-    target=null;Object.assign(view,initial);brain.rotation.y=initialY;
+    target=null;Object.assign(view,initial);brain.rotation.y=initialY;ensembles.reset();
     guide.close();dirty=mirrorDirty=true;
   };
   travel=n=>{
@@ -172,11 +177,15 @@ async function main(){
   function pause(v){
     paused=v;
     $('pause').classList.toggle('stopped',v);
-    const text=v?'Resume rotation':'Pause rotation';
+    if(v)ensembles.freeze();
+    panel.disabled=!v;
+    panel.title=v?'Advance one ensemble (N)':'';
+    const text=(v?'Resume':'Pause')+' ensembles and rotation';
     $('pause').title=text+' (P)';$('pause').setAttribute('aria-label',text);
     dirty=true;
   }
   $('pause').onclick=()=>pause(!paused);
+  panel.onclick=()=>ensembles.advance();
   pause(reduced);
   const full=$('fullscreen');
   full.hidden=!document.fullscreenEnabled;
@@ -206,7 +215,12 @@ async function main(){
     const n=hit.uv.y>.345 ? list[0] : (list.length===2||hit.uv.x<.5 ? list[1]:list[2]);
     return {plate:hit.object,figure:figures[n-1]};
   }
+  function onRow(x,y){
+    const box=panel.getBoundingClientRect();
+    return x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;
+  }
   function indicate(x,y){
+    if(onRow(x,y)){hideHover();return}
     const hit=pick(x,y);
     if(!hit){hideHover();return}
     if(hover!==hit.plate)hideHover();
@@ -239,7 +253,7 @@ async function main(){
   canvas.onpointerup=e=>{
     if(!drag||drag.id!==e.pointerId)return;
     const tap=!drag.moved;drag=null;canvas.classList.remove('grabbing');
-    if(tap){const hit=pick(e.clientX,e.clientY); if(hit)reader.openFigure(hit.figure.number)}
+    if(tap&&!onRow(e.clientX,e.clientY)){const hit=pick(e.clientX,e.clientY); if(hit)reader.openFigure(hit.figure.number)}
   };
   canvas.onlostpointercapture=e=>{
     if(drag?.id===e.pointerId){drag=null;canvas.classList.remove('grabbing')}
@@ -247,6 +261,7 @@ async function main(){
   const joystick=$('joystick');
   function push(e){
     if(e.pointerId!==stick.id)return;
+    integrate(e.timeStamp);
     const box=joystick.getBoundingClientRect();
     let x=(e.clientX-box.x-box.width/2), y=(e.clientY-box.y-box.height/2);
     const len=Math.max(1,Math.hypot(x,y)/(box.width*.3));
@@ -259,7 +274,11 @@ async function main(){
     stick.id=e.pointerId;joystick.setPointerCapture(e.pointerId);push(e);
   };
   joystick.onpointermove=push;
-  joystick.onlostpointercapture=()=>{stick.x=stick.y=0;stick.id=null;$('knob').style.transform=''};
+  joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=e=>{
+    if(e.pointerId!==stick.id)return;
+    integrate(e.timeStamp);
+    stick.x=stick.y=0;stick.id=null;$('knob').style.transform='';
+  };
   const movement=['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyI','KeyJ','KeyK','KeyL','ShiftLeft','ShiftRight'];
   function keylights(){
     keyLabels.forEach(k=>k.classList.toggle('down',keys.has('Key'+k.textContent)));
@@ -270,15 +289,20 @@ async function main(){
     if(e.target===slider && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.code))return;
     if(e.code==='Space' && e.target.matches('button:focus-visible'))return;
     if(movement.includes(e.code)){
-      keys.add(e.code);keylights();e.preventDefault();return;
+      integrate(e.timeStamp);keys.add(e.code);keylights();e.preventDefault();return;
     }
     if(e.repeat)return;
     if(e.code==='Space'){turn();e.preventDefault()}
     if(e.code==='KeyP')pause(!paused);
+    if(e.code==='KeyN'){pause(true);ensembles.advance()}
+    if(e.code==='KeyR')ensembles.reset();
     if(e.code==='KeyF')reader.openIndex();
     if(e.code==='KeyH')$('help').click();
   });
-  window.addEventListener('keyup',e=>{keys.delete(e.code);keylights()});
+  window.addEventListener('keyup',e=>{
+    if(!keys.has(e.code))return;
+    integrate(e.timeStamp);keys.delete(e.code);keylights();
+  });
   const held=(...codes)=>Number(codes.some(k=>keys.has(k)));
   function step(dt){
     const dx=stick.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
@@ -286,10 +310,7 @@ async function main(){
     const look=held('KeyJ')-held('KeyL'), tilt=held('KeyI')-held('KeyK');
     if(dx||dz||look||tilt){
       target=null;hideHover();
-      const speed=(held('ShiftLeft','ShiftRight')?8.2:4.55)*dt/Math.max(1,Math.hypot(dx,dz));
-      const cs=Math.cos(view.yaw), sn=Math.sin(view.yaw);
-      view.angle+=(dx*cs-dz*sn)*speed/view.radius;
-      view.radius=clamp(view.radius-(dz*cs+dx*sn)*speed,walkway.inside,walkway.outside);
+      walk(view,dx,dz,(held('ShiftLeft','ShiftRight')?8.2:4.55)*dt);
       view.yaw+=dt*look*1.82;
       view.pitch=clamp(view.pitch+dt*tilt*1.52,-1.19,1.46);
       dirty=mirrorDirty=true;
@@ -301,26 +322,40 @@ async function main(){
       dirty=mirrorDirty=true;
     }
   }
+  // Capture the full duration of a key or stick movement, even when a
+  // graphics fence blocks rendering between press and release. Small
+  // substeps keep diagonal turns smooth and preserve wall sliding.
+  function integrate(now){
+    if(now<=simulationTime)return;
+    let dt=Math.min(5,(now-simulationTime)/1000);
+    simulationTime=now;
+    if(!keys.size&&!stick.x&&!stick.y&&!target)return;
+    while(dt>0){
+      const slice=Math.min(.04,dt);
+      step(slice);dt-=slice;
+    }
+  }
   function frame(now){
     requestAnimationFrame(frame);
     if(suspended||document.hidden)return;
+    integrate(now);
+    if(ready&&!paused)ensembles.tick(now);
     if(sync) {
       const result=context.clientWaitSync(sync,0,0);
       if(result===context.TIMEOUT_EXPIRED)return;
-      context.deleteSync(sync);sync=null;
+      context.deleteSync(sync);sync=null;ready=true;
     }
     const delta=last?now-last:16.67;
     if(last && delta<(touch?30:15.3))return;
-    const dt=Math.min(.15,delta*.001);last=now;
+    last=now;
     if(showUntil && now>=showUntil){hideHover();showUntil=0}
-    step(dt);
     if(!paused){
       brain.rotation.y=wrap(brain.rotation.y+Math.min(delta,500)*.001*Math.PI/62);
     } else if(!dirty&&!mirrorDirty&&!opacityChanged) return;
     opacityChanged=false;
-    aim();
+    if(dirty)aim();
     // The floor reflects only the room. Never draw a second brain.
-    if(mirrorDirty && (now-lastReflection>62||!dirty)){
+    if(mirrorDirty && (now-lastReflection>(software?420:62)||!dirty)){
       renderer.autoClear=true;
       room.reflect(renderer,camera);lastReflection=now;mirrorDirty=false;
       renderer.autoClear=false;
@@ -334,6 +369,7 @@ async function main(){
     renderer.clear();renderer.render(copy,flat);renderer.render(moving,camera);
     // Don't queue stale camera views if a mobile or software GPU is busy.
     sync=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(!sync)ready=true;
     context.flush();
     if(!paused){
       frameTotal+=Math.min(160,delta);frameCount++;

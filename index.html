@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f0f0f">
 <title>Iterative Updating Visualized</title>
-<meta name="description" content="Walk around a faint glass brain in a classical marble rotunda of Jared Reser’s working memory diagrams.">
+<meta name="description" content="Walk freely through a gallery of shifting ensembles and a faint glass brain in a classical marble rotunda of Jared Reser’s working memory diagrams.">
 <link rel="icon" href="./mark.svg">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./reader.css">
@@ -16,6 +16,32 @@
 <main id="gallery">
   <canvas id="world" aria-label="Walkable gallery of Iterative Updating. Move with W A S D, drag to look, and press Space to turn around." tabindex="0"></canvas>
   <div id="vignette"></div>
+  <button id="ensembles" type="button" disabled hidden>
+    <svg viewBox="0 0 600 133" aria-hidden="true">
+      <defs>
+        <linearGradient id="stone" x2="0" y2="1">
+          <stop stop-color="#fbfbfb"/><stop offset="1" stop-color="#d7d7d7"/>
+        </linearGradient>
+        <linearGradient id="ink" x2="0" y2="1">
+          <stop stop-color="#676767"/><stop offset="1" stop-color="#383838"/>
+        </linearGradient>
+        <g class="token">
+          <circle r="36.5"/>
+          <circle r="33.5"/>
+          <text y="17" text-anchor="middle"></text>
+        </g>
+      </defs>
+      <rect x="1" y="1" width="598" height="131" rx="6" fill="url(#stone)" stroke="#f4f4f4" stroke-width="2"/>
+      <rect x="5" y="5" width="590" height="123" rx="3" fill="none" stroke="#adadad"/>
+      <g class="sequence"></g>
+      <g class="roles" text-anchor="middle">
+        <text x="51" y="111">Inactive</text>
+        <path d="M114 99v6h80m212 0h80v-6" stroke="#747474" fill="none"/>
+        <text x="301" y="111">Active ensembles</text>
+        <text x="551" y="111">Next</text>
+      </g>
+    </svg>
+  </button>
   <div id="status" role="status"><img src="mark.svg" alt=""><span>Opening the gallery</span></div>
   <header id="hud">
     <h1><img alt="" src="./mark.svg"><span>Iterative Updating<small>Visualized</small></span></h1>
@@ -33,7 +59,7 @@
           <input id="opacity" type="range" min="0" max="100" step="1" value="15">
         </div>
       </div>
-      <button id="pause" class="glass" title="Pause rotation (P)" aria-label="Pause rotation">
+      <button id="pause" class="glass" title="Pause ensembles and rotation (P)" aria-label="Pause ensembles and rotation">
         <svg viewBox="0 0 24 24"><path class="pause" d="M8.5 5v14M15.5 5v14"/><path class="play" d="M7 4.5v15l12-7.5z"/></svg>
       </button>
       <button id="fullscreen" class="glass" title="Fullscreen" aria-label="Fullscreen">
@@ -69,18 +95,20 @@
 <dialog id="guide" aria-labelledby="guide-title">
   <form method="dialog"><button class="glass" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
   <h2 id="guide-title">How to explore</h2>
-  <p>Walk a full circle around the sculpture. Turn toward the outer wall to see how Jared Reser’s model of working memory unfolds across 53 diagrams.</p>
+  <p>Walk anywhere on the floor, including up the steps beneath the brain. Turn to the wall to explore Jared Reser’s 53 diagrams.</p>
+  <p>Four black letters represent active ensembles. Every three seconds one fades to gray and the white letter joins the four. Pause to inspect a set, then tap the letters to advance one step.</p>
   <dl class="desktop">
-    <dt>A / D</dt><dd>Walk around the circle</dd>
+    <dt>A / D</dt><dd>Step left or right</dd>
     <dt>W / S</dt><dd>Move forward or backward</dd>
     <dt>Drag or I J K L</dt><dd>Look around</dd>
     <dt>Space</dt><dd>Face the brain or the wall</dd>
-    <dt>P</dt><dd>Pause or resume rotation</dd>
+    <dt>P</dt><dd>Pause or resume the scene</dd>
+    <dt>N / R</dt><dd>Step once / restart at A</dd>
     <dt>F</dt><dd>Browse all figures</dd>
   </dl>
   <p class="touch">Use the left thumbstick to walk. Drag anywhere else to look. Tap the curved arrow to turn between the brain and the wall.</p>
   <p>Use the eye control to adjust the brain’s opacity. Select any diagram to enlarge it. Choose <b>View on wall</b> in the reader to stand in front of that diagram.</p>
-  <button id="home" class="glass">Return to starting view</button>
+  <button id="home" class="glass">Reset view and ensembles</button>
   <footer>
     <a href="https://aithought.com/" target="_blank" rel="noopener">AI Thought diagrams</a> by Jared Edward Reser · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a><br>
     <a href="https://commons.wikimedia.org/wiki/File:Brain_AS.stl" target="_blank" rel="noopener">Brain AS</a> by AgnieszkaStarostecka · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>

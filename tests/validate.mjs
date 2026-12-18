@@ -3,7 +3,78 @@ import {readFile} from 'node:fs/promises';
 import {strict as assert} from 'node:assert';
 import * as T from '../vendor/three.module.min.js';
 import {createBrain,startingOpacity} from '../brain.js';
-import {bayAngle,wallDistance,walkway,plateSize,plateHeight,destination} from '../rotunda.js';
+import {bayAngle,wallDistance,walkRadius,plateSize,plateHeight,destination} from '../rotunda.js';
+import {walk,eyeHeight,turnTarget} from '../navigation.js';
+import {ensembleAt,phaseAt,ensemblePlacement} from '../ensembles.js';
+
+const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,`Expected ${expected}, got ${actual}`);
+assert.equal(walkRadius,15.5);
+const view={x:0,z:10,yaw:0,pitch:.4};
+for(let i=0;i<20;i++){
+  walk(view,0,1,1);
+  near(view.x,0);
+  near(view.z,9-i);
+  near(view.yaw,0);
+  near(view.pitch,.4);
+  if(i===9){
+    const target=turnTarget(view);
+    assert.ok(Number.isFinite(target.yaw)&&Number.isFinite(target.pitch));
+  }
+}
+walk(view,1,0,3);
+near(view.x,3);
+near(view.z,-10);
+view.yaw=Math.PI/2;
+walk(view,0,1,2);
+near(view.x,1);
+near(view.z,-10);
+walk(view,1,1,Math.SQRT2);
+near(view.x,0);
+near(view.z,-11);
+walk(view,0,0,1);
+near(view.x,0);
+near(view.z,-11);
+walk(view,-1,-1,30);
+near(Math.hypot(view.x,view.z),walkRadius);
+walk(view,1,1,1);
+assert.ok(Math.hypot(view.x,view.z)<walkRadius);
+
+near(eyeHeight(0,0),1.64+.837);
+near(eyeHeight(-3,4),1.64+.837);
+near(eyeHeight(0,-10),1.64);
+near(eyeHeight(walkRadius,0),1.64);
+for(const yaw of [0,Math.PI]){
+  const target=turnTarget({x:0,z:10,yaw,pitch:0});
+  near(Math.cos(target.yaw),-Math.cos(yaw));
+  assert.ok(Number.isFinite(target.pitch));
+}
+console.log('Free walking, diagonal speed, turning, dais height and the outer boundary verified.');
+
+const initial=ensembleAt(0);
+assert.deepEqual(initial,{previous:'',active:['A','B','C','D'],next:'E'});
+assert.deepEqual(ensembleAt(1),{previous:'A',active:['B','C','D','E'],next:'F'});
+assert.deepEqual(ensembleAt(26),{...initial,previous:'Z'});
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+let last=initial;
+for(let step=1;step<=52;step++){
+  const current=ensembleAt(step);
+  assert.equal(current.previous,last.active[0]);
+  assert.deepEqual(current.active,[...last.active.slice(1),last.next]);
+  assert.equal(current.next,alphabet[(step+4)%26]);
+  last=current;
+}
+// Slot positions must remain continuous through the simultaneous change
+// of roles, including while the alphabet wraps from Z to A.
+let prior=0;
+for(let ms=0;ms<=81000;ms+=5){
+  const {step,offset}=phaseAt(ms);
+  assert.ok(Math.abs(offset)<=.5);
+  const position=step-offset;
+  assert.ok(position>=prior&&position-prior<.013);
+  if(ms%3000===0)near(position,ms/3000);
+  prior=position;
+}
+console.log('Four active ensembles advance one letter at a time through two alphabet cycles.');
 
 const root=new URL('../',import.meta.url);
 const read=path=>readFile(new URL(path,root));
@@ -53,15 +124,39 @@ for(const compact of [false,true]){
 }
 globalThis.fetch=nativeFetch;
 const camera=new T.PerspectiveCamera(60,1.5,.05,94);
+// Walk a full circle on each screen, looking toward and away from the brain.
+for(const [w,h] of [[1364,936],[390,844],[844,390],[320,568],[1024,768]]){
+  const layout={w,h,top:80,bottom:h-135,clearMiddle:w<1200?[128,w-148]:null};
+  camera.aspect=w/h;
+  camera.fov=Math.min(103,Math.max(60,2*Math.atan(.468/camera.aspect)*180/Math.PI));
+  camera.updateProjectionMatrix();
+  for(const radius of [0,3.4,5.4,8,14.82,walkRadius]){
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18;
+      camera.position.set(radius*Math.sin(a),eyeHeight(radius,0),radius*Math.cos(a));
+      for(const yaw of [0,.57,1.2,Math.PI]){
+        camera.rotation.set(.211,a+yaw,0,'YXZ');
+        camera.updateMatrixWorld();
+        const {left,width,y}=ensemblePlacement(camera,layout);
+        if(yaw===0||yaw===Math.PI)near(left+width/2,w/2);
+        assert.ok(left>=0&&left+width<=w&&width>280);
+        assert.ok(y>=layout.top&&y+width*133/600<=h);
+        if(y+width*133/600>layout.bottom)
+          assert.ok(layout.clearMiddle&&left>=layout.clearMiddle[0]&&left+width<=layout.clearMiddle[1]);
+      }
+    }
+  }
+}
+console.log('Projected ensemble row stays in view at every angle on five desktop and mobile layouts.');
 for(let i=0;i<bays.length;i++){
   const a=bayAngle(i);
   for(const [slot,number] of bays[i].entries()){
     const dest=destination(bays,number);
     assert.equal(dest.i,i);
-    const {angle,radius,yaw,pitch}=dest.view;
-    assert.ok(radius>=walkway.inside && radius<=walkway.outside);
-    camera.position.set(radius*Math.sin(angle),1.64,radius*Math.cos(angle));
-    camera.rotation.set(pitch,angle+yaw,0,'YXZ');
+    const {x:cameraX,z:cameraZ,yaw,pitch}=dest.view;
+    assert.ok(Math.hypot(cameraX,cameraZ)<=walkRadius);
+    camera.position.set(cameraX,eyeHeight(cameraX,cameraZ),cameraZ);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
     camera.updateMatrixWorld();
     const uvX=slot===0||bays[i].length===2?.5:slot===1?.25:.75;
     const uvY=slot===0?.672:.173;
@@ -71,7 +166,7 @@ for(let i=0;i<bays.length;i++){
     assert.ok(Math.abs(pt.x)<.01&&Math.abs(pt.y)<.02&&pt.z<1&&pt.z>0);
   }
 }
-console.log('All 53 destinations are on the circular path and face the requested diagram.');
+console.log('All 53 destinations are inside the rotunda and face the requested diagram.');
 for(const file of ['index.html','style.css','reader.css','mark.svg']){
   const source=(await read(file)).toString();
   for(const [,r,g,b] of source.matchAll(/#([\da-f]{2})([\da-f]{2})([\da-f]{2})(?:[\da-f]{2})?\b/ig))
