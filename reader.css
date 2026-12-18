@@ -1,7 +1,7 @@
 dialog.reader {
-  --ice: #93ecf9;
-  --line: rgba(169, 216, 242, .16);
-  --soft: #b1c6d7;
+  --paper: #d9d9d9;
+  --line: rgba(208,208,208, .16);
+  --soft: #c3c3c3;
   --pad: clamp(16px, 3vw, 36px);
   position: fixed;
   inset: 0;
@@ -13,11 +13,11 @@ dialog.reader {
   margin: auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgba(169, 216, 242, .23);
-  border-radius: 22px;
-  background: linear-gradient(145deg, #102636bc, transparent 50%), #081522f7;
+  border: 1px solid rgba(208,208,208, .23);
+  border-radius: 5px;
+  background: linear-gradient(145deg, #232323bc, transparent 50%), #131313f7;
   box-shadow: 0 32px 96px #0008;
-  color: #f4faff;
+  color: #f9f9f9;
   font: 400 16px/1.45 'DM Sans', sans-serif;
   letter-spacing: normal;
   text-align: left;
@@ -25,7 +25,7 @@ dialog.reader {
   touch-action: auto;
 }
 .reader::backdrop {
-  background: rgba(1, 6, 15, .7);
+  background: rgba(6,6,6, .7);
   backdrop-filter: blur(9px);
 }
 .reader:not([open]), .reader [hidden] { display: none !important; }
@@ -53,7 +53,7 @@ dialog.reader {
   color: inherit;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 5px;
   letter-spacing: normal;
   text-transform: none;
   cursor: pointer;
@@ -61,7 +61,7 @@ dialog.reader {
   touch-action: manipulation;
 }
 .reader button:disabled { opacity: .34; cursor: default; }
-.reader :focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+.reader :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 .reader .reader-head, .reader .reader-credits, .reader .reader-detail nav,
 .reader .reader-library, .reader .reader-tools, .reader .reader-head h2, .reader .reader-search,
 .reader .reader-zoom {
@@ -79,15 +79,16 @@ dialog.reader {
   justify-content: space-between;
 }
 .reader .reader-head h2, .reader .reader-info h2 {
-  font-size: clamp(20px, 2vw, 26px);
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-size: clamp(24px, 2.3vw, 31px);
   line-height: 1.2;
-  letter-spacing: -.035em;
-  font-weight: 500;
+  letter-spacing: -.015em;
+  font-weight: 700;
 }
-.reader .reader-head h2 svg, .reader .reader-index svg { color: var(--ice); }
+.reader .reader-head h2 svg, .reader .reader-index svg { color: var(--paper); }
 .reader .reader-close, .reader .reader-index {
   border-color: var(--line);
-  border-radius: 24px;
+  border-radius: 5px;
 }
 .reader .reader-close { padding: 0; }
 .reader .reader-index { padding: 0 16px; }
@@ -96,11 +97,11 @@ dialog.reader {
   width: min(48%, 320px);
   padding: 0 14px;
   color: var(--soft);
-  background: #030c1566;
-  border-radius: 24px;
+  background: #0b0b0b66;
+  border-radius: 5px;
   border: 1px solid var(--line);
 }
-.reader .reader-search:focus-within { border-color: var(--ice); }
+.reader .reader-search:focus-within { border-color: var(--paper); }
 .reader .reader-search svg { width: 17px; }
 .reader .reader-search input {
   width: 100%;
@@ -108,14 +109,14 @@ dialog.reader {
   background: none;
   border: 0;
   outline: 0;
-  color: #f4faff;
+  color: #f9f9f9;
   font: inherit;
   font-size: 16px;
   user-select: text;
 }
-.reader .reader-search input::placeholder { color: #a8bdd0; }
+.reader .reader-search input::placeholder { color: #bababa; }
 .reader .reader-scroll, .reader .reader-info, .reader .reader-stage {
-  scrollbar-color: #385667 transparent;
+  scrollbar-color: #515151 transparent;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
@@ -132,9 +133,9 @@ dialog.reader {
   padding: 0;
   min-width: 0;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 5px;
   border: 1px solid var(--line);
-  background: #9ac2d507;
+  background: #bbbbbb07;
   font-size: 14px;
   text-align: left;
 }
@@ -155,7 +156,7 @@ dialog.reader {
 .reader .reader-label { width: 100%; padding: 12px; display: flex; gap: 10px; }
 .reader .reader-label b, .reader .reader-count {
   font-weight: 500;
-  color: var(--ice);
+  color: var(--paper);
   font-variant-numeric: tabular-nums;
   letter-spacing: .05em;
 }
@@ -167,18 +168,18 @@ dialog.reader {
   color: var(--soft);
   font-size: 13px;
 }
-.reader .reader-credits a { color: var(--ice); text-underline-offset: 3px; }
+.reader .reader-credits a { color: var(--paper); text-underline-offset: 3px; }
 .reader .reader-count { margin-right: auto; font-size: 14px; }
 .reader .reader-zoom {
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: 5px;
   gap: 0;
 }
 .reader .reader-zoom button {
   min-height: 42px;
   min-width: 42px;
   padding: 0;
-  border-radius: 22px;
+  border-radius: 5px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -211,7 +212,7 @@ dialog.reader {
   overflow: auto;
   user-select: text;
 }
-.reader .reader-info p { margin-top: 7px; color: #c4d7e5; line-height: 1.55; max-width: 80ch; }
+.reader .reader-info p { margin-top: 7px; color: #d4d4d4; line-height: 1.55; max-width: 80ch; }
 .reader .reader-detail nav {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -221,16 +222,16 @@ dialog.reader {
 .reader .reader-prev { justify-self: start; }
 .reader .reader-next { justify-self: end; }
 .reader .reader-travel {
-  color: #051827;
-  background: var(--ice);
-  border-radius: 24px;
+  color: #151515;
+  background: var(--paper);
+  border-radius: 5px;
   padding: 0 20px;
   font-weight: 600;
 }
 @media (hover: hover) {
-  .reader button:enabled:hover { background: #98edff14; color: var(--ice); }
-  .reader .reader-card:hover { border-color: var(--ice); }
-  .reader .reader-travel:enabled:hover { background: #c8f8ff; color: #051827; }
+  .reader button:enabled:hover { background: #dbdbdb14; color: var(--paper); }
+  .reader .reader-card:hover { border-color: var(--paper); }
+  .reader .reader-travel:enabled:hover { background: #eeeeee; color: #151515; }
 }
 @media (max-width: 690px), (max-height: 520px) {
   dialog.reader {
@@ -282,3 +283,5 @@ dialog.reader {
   .reader .reader-info { grid-area: description; max-height: none; margin: 10px var(--pad) 0 0; }
   .reader .reader-detail nav { grid-area: nav; }
 }
+
+.reader img{filter:grayscale(1)}

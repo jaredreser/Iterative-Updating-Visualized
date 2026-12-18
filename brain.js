@@ -49,49 +49,67 @@ void main(){
   gl_Position=projectionMatrix*pos;
 }`;
 
-// A thin, tinted glass surface. Intensity depends on curvature, grazing angle
-// and a few large light sources. There is no environment map or ray tracing.
+// Neutral smoky glass. The anatomical silhouette and the sulci take most
+// of the ink. Broad faces transmit the gallery and future neuron layer.
+// No environment map, specular highlights or internal reflections.
+export const startingOpacity=.15;
 const fragmentShader = `
 varying vec3 n,v,p;
 varying float exposure;
-uniform mat4 modelViewMatrix;
 uniform float part;
-
+uniform float opacity;
 void main(){
   vec3 V=normalize(v), N=normalize(n);
-
-  float front=clamp(dot(N,V),0.,1.);
-  float edge=pow(1.-front,2.0);
-  float oc=pow(clamp(exposure,0.,1.),.65);
-  float key=max(0.,dot(N,normalize(vec3(-.65,.92,.45))));
-  float fill=max(0.,dot(N,normalize(vec3(.92,.22,.16))));
-  float lower=max(0.,dot(N,normalize(vec3(-.04,-.91,.3))));
-  float top=smoothstep(-4.,4.9,p.y);
-  float lateral=smoothstep(-3.7,3.3,(modelViewMatrix*vec4(p,0.)).x);
-  vec3 ice=vec3(.29,.87,1.);
-  vec3 violet=vec3(.77,.68,1.);
-  vec3 light=mix(ice,violet,lateral);
-  vec3 base=mix(vec3(.048,.17,.32),vec3(.19,.46,.68),top);
-  vec3 color=base*.53+light*(.16+.23*key+.085*fill+.09*lower);
-  color+=vec3(.28,.45,.46)*key+vec3(.39,.16,.29)*fill;
-  color+=vec3(.1,.33,.41)*lower;
-  color*=.19+.96*oc;
-  color+=mix(light,vec3(.91,1.,1.),edge)*edge*(.54+1.25*oc);
-  float soft=pow(max(0.,dot(N,normalize(V+normalize(vec3(-.65,.94,.04))))),22.);
-  float fine=pow(max(0.,dot(N,normalize(V+normalize(vec3(.94,.58,-.38))))),62.);
-  color+=vec3(.92,1.,1.)*(soft*.47+fine*.76)*(.2+.8*oc);
-  float opacity=.49+.090*oc+.38*edge+.045*key+.086*soft+.072*fine;
+  float facing=clamp(dot(N,V),0.,1.);
+  float rim=pow(1.-facing,2.);
+  float fold=1.-smoothstep(.10,.91,exposure);
+  float key=dot(N,normalize(vec3(-.53,.81,.34)));
+  float silver=smoothstep(.35,1.,key);
+  float value=.315+.40*key+.14*silver-.275*fold;
+  value=mix(value,.065,rim*.96);
+  float density=.82+.36*fold+1.36*rim+.19*max(0.,-key);
   if(part>.5){
-    // Deep structures are faint inside the shell. Keep the lower
-    // brainstem and the cerebellum clearly defined below it.
-    float exposed=part>1.5 ? .92 : 1.-smoothstep(-3.55,-1.8,p.y);
-    color=mix(color,vec3(.20,.68,.85),.13)*mix(.77,1.02,exposed);
-    opacity=mix(.20+.18*edge,opacity+.04,exposed);
+    float exposed=part>1.5?.72:1.-smoothstep(-3.62,-1.8,p.y);
+    density*=mix(.27,.89,exposed);
   }
-  gl_FragColor=vec4(color,min(.96,opacity));
+  float alpha=clamp(opacity*density,0.,1.);
+  gl_FragColor=vec4(vec3(clamp(value,.025,.81)),alpha);
 }`;
 
-export async function createBrain(compact=false){
+// Soften distant architecture only inside the silhouette. No internal
+// structures are in this texture, so the filter never blurs them.
+// With blending disabled, overlapping polygons always write the same
+// background sample, regardless of how many folds cover a pixel.
+function diffusion(parts,opacity,texture){
+  const material=new T.ShaderMaterial({
+    uniforms:{opacity,architecture:{value:texture}},
+    transparent:true,blending:T.NoBlending,depthWrite:false,
+    vertexShader:`
+      void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    `,
+    fragmentShader:`
+      uniform sampler2D architecture;
+      uniform float opacity;
+      void main(){
+        vec2 size=vec2(textureSize(architecture,0));
+        vec2 uv=gl_FragCoord.xy/size;
+        float lod=clamp(log2(size.y*.023),2.,5.);
+        vec3 clearStone=textureLod(architecture,uv,0.).rgb;
+        vec3 softStone=textureLod(architecture,uv,lod).rgb;
+        float scatter=.78*(1.-exp(-15.*opacity));
+        gl_FragColor=vec4(mix(clearStone,softStone,scatter),1.);
+      }
+    `
+  });
+  return parts.map(g=>{
+    const surface=new T.Mesh(g,material);
+    surface.renderOrder=-1;
+    surface.raycast=()=>{};
+    return surface;
+  });
+}
+
+export async function createBrain(compact=false,architecture=null){
   const brain = new T.Group();
   brain.name='Anatomy';
   brain.position.y=6.32;
@@ -99,12 +117,15 @@ export async function createBrain(compact=false){
   const parts=await Promise.all(['cortex','stem','cerebellum'].map(
     name=>loadPart(name+(compact?'-compact':''))
   ));
+  const opacity={value:startingOpacity};
+  brain.userData.opacity=opacity;
+  if(architecture)brain.add(...diffusion(parts,opacity,architecture));
   function surface(index, order){
     const g=parts[index], side=T.FrontSide;
     // Depth first, then color only the nearest surface. This avoids per-triangle
     // alpha sorting and over-bright overlapping folds when viewed from below.
     const mat=new T.ShaderMaterial({vertexShader,fragmentShader,side,
-      uniforms:{part:{value:index}},
+      uniforms:{part:{value:index},opacity},
       transparent:true,depthWrite:false,depthFunc:T.EqualDepth});
     const mask=new T.ShaderMaterial({vertexShader,fragmentShader:'void main(){gl_FragColor=vec4(0.);}',
       side,transparent:true,colorWrite:false,depthWrite:true});

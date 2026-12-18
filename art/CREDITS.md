@@ -6,4 +6,4 @@ The gallery preserves the article’s numbering. Each entry in [figures.json](fi
 
 The diagrams illustrate theoretical models and examples. The simulated firing patterns and comparisons between species or AI systems illustrate hypothetical examples.
 
-The two wall textures group the figures into 18 displays, with dark backgrounds, pale linework and shortened exhibit titles. Select any wall diagram to read the corresponding WebP in its original color scheme. Wall adaptations are shared under CC BY-NC-SA 4.0.
+The two wall textures arrange the figures across 18 displays. The previews use grayscale reproductions on white panels with black borders and serif titles. Figure 13 retains its black background. Select any diagram to open the corresponding WebP at full resolution. Wall adaptations are shared under CC BY-NC-SA 4.0.

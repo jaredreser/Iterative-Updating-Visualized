@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {createBrain} from './brain.js';
-import {makeRoom, bayAngle, wallDistance} from './rotunda.js';
+import {makeRoom, destination, wallDistance, walkway, plateHeight} from './rotunda.js';
 import {createReader} from './reader.js';
 
 const $=id=>document.getElementById(id);
@@ -38,7 +38,7 @@ async function main(){
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(62,1,.05,94);
   const context=canvas.getContext('webgl2',{alpha:false,antialias:!touch,powerPreference:'default'});
   if(!context){
-    $('pause').hidden=$('home').hidden=$('controls').hidden=true;
+    $('opacityControl').hidden=$('pause').hidden=$('home').hidden=$('controls').hidden=true;
     document.querySelector('.reader-travel').hidden=true;
     error('The 3D gallery needs WebGL 2. You can still browse Figures.');
     return;
@@ -48,13 +48,16 @@ async function main(){
   const info=context.getExtension('WEBGL_debug_renderer_info');
   const software=!!info && /SwiftShader|llvmpipe|software/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const compact=touch||software;
-  renderer.setClearColor(0x071525);
-  const [room,brain]=await Promise.all([makeRoom(scene,bays),createBrain(compact)]);
+  renderer.setClearColor(0xe8e8e8);
+  const backdrop=new T.WebGLRenderTarget(1,1,{
+    samples:compact?0:2,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  });
+  const [room,brain]=await Promise.all([makeRoom(scene,bays),createBrain(compact,backdrop.texture)]);
   const moving=new T.Scene();
-  moving.add(brain,room.specks.object);
+  moving.add(brain);
   // Once the viewer stops walking, keep the opaque architecture in a
-  // texture. Only the sculpture and the faint dust need to animate.
-  const backdrop=new T.WebGLRenderTarget(1,1,{samples:compact?0:2});
+  // texture. Only the sculpture needs to animate.
+
   const copy=new T.Scene(), flat=new T.Camera();
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{room:{value:backdrop.texture}},depthTest:false,depthWrite:false,
@@ -65,14 +68,37 @@ async function main(){
   let sync;
   renderer.autoClear=false;
   const initialY=brain.rotation.y;
-  const initial={angle:0,radius:14.55,yaw:0,pitch:.219};
+  const initial={angle:0,radius:14.82,yaw:0,pitch:.211};
   const view={...initial};
   const keys=new Set(), stick={x:0,y:0,id:null},pointer=new T.Vector2(),ray=new T.Raycaster();
   const keyLabels=[...document.querySelectorAll('#tips kbd')];
   let drag=null, target=null, paused=false, suspended=false, dirty=true, mirrorDirty=true;
-  let hover=null, last=0, time=0, lastReflection=-Infinity, ratioCap=software?.95:touch?1.45:1.65;
+  let hover=null, last=0, lastReflection=-Infinity, ratioCap=software?.95:touch?1.45:1.65;
   let frameTotal=0, frameCount=0, showUntil=0;
   const size=new T.Vector2();
+  const opacityPanel=$('opacityPanel'), eye=$('opacityToggle'), slider=$('opacity');
+  function revealPanel(open){
+    opacityPanel.hidden=!open;
+    eye.setAttribute('aria-expanded',String(open));
+    if(open) slider.focus({preventScroll:true});
+  }
+  eye.onclick=()=>revealPanel(opacityPanel.hidden);
+  eye.disabled=false;
+  slider.value=Math.round(100*brain.userData.opacity.value);
+  let opacityChanged=false;
+  function setOpacity(){
+    brain.userData.opacity.value=Number(slider.value)/100;
+    brain.visible=Number(slider.value)>0;
+    $('amount').value=slider.value+'%';
+    opacityChanged=true;
+  }
+  slider.oninput=setOpacity;setOpacity();
+  document.addEventListener('pointerdown',e=>{
+    if(!opacityPanel.hidden&&!e.target.closest('#opacityControl'))revealPanel(false);
+  });
+  document.addEventListener('focusin',e=>{
+    if(!opacityPanel.hidden&&!e.target.closest('#opacityControl'))revealPanel(false);
+  });
   function layout(){
     const w=innerWidth, h=innerHeight;
     camera.aspect=w/h;
@@ -85,7 +111,7 @@ async function main(){
     renderer.setSize(w,h,false);
     renderer.getDrawingBufferSize(size);
     backdrop.setSize(size.x,size.y);
-    room.resize(size.x,size.y,renderer.getPixelRatio());
+    room.resize(size.x,size.y);
     dirty=mirrorDirty=true;
   }
   layout();window.addEventListener('resize',layout);
@@ -126,7 +152,7 @@ async function main(){
   }
   function turn(){
     const out=Math.cos(view.yaw)>0;
-    animateTo({yaw:out?Math.PI:0,pitch:out?Math.atan2(1.66,wallDistance-view.radius):Math.atan2(3,view.radius)});
+    animateTo({yaw:out?Math.PI:0,pitch:out?Math.atan2(plateHeight-1.64,wallDistance-view.radius):Math.atan2(3,view.radius)});
   }
   $('turn').onclick=$('turnMobile').onclick=turn;
   $('home').onclick=()=>{
@@ -134,12 +160,10 @@ async function main(){
     guide.close();dirty=mirrorDirty=true;
   };
   travel=n=>{
-    const i=bays.findIndex(plates=>plates.includes(n));
-    if(i<0)return;
-    const slot=bays[i].indexOf(n), dist=slot===0?5.8:3.6;
-    const shift=slot===0||bays[i].length<3?0:slot===1?-1.35:1.35;
-    Object.assign(view,{angle:Math.PI-bayAngle(i),radius:wallDistance-dist,
-      yaw:Math.PI-Math.atan2(shift,dist),pitch:Math.atan2(slot===0?2.7:.04,dist)});
+    const dest=destination(bays,n);
+    if(!dest)return;
+    const {i}=dest;
+    Object.assign(view,dest.view);
     target=null;dirty=mirrorDirty=true;
     hover=room.plates[i];hover.material.uniforms.highlight.value=1;
     showUntil=performance.now()+1500;
@@ -173,7 +197,7 @@ async function main(){
     const hit=ray.intersectObjects(room.plates,false)[0];
     if(!hit)return;
     // Only test the anatomical mesh on rays that pass through its bounds.
-    for (const part of brain.children){
+    for (const part of brain.visible ? brain.children : []){
       if(!part.material.colorWrite)continue;
       const contact=ray.intersectObject(part,false)[0];
       if(contact && contact.distance<hit.distance)return;
@@ -186,8 +210,9 @@ async function main(){
     const hit=pick(x,y);
     if(!hit){hideHover();return}
     if(hover!==hit.plate)hideHover();
+    if(hover!==hit.plate)dirty=true;
     hover=hit.plate; hover.material.uniforms.highlight.value=1;
-    showUntil=0; dirty=true;
+    showUntil=0;
     const h=$('hover');
     h.textContent='Fig. '+hit.figure.number+' · '+hit.figure.title;
     h.hidden=false;h.style.left=clamp(x+16,8,innerWidth-h.offsetWidth-10)+'px';
@@ -241,6 +266,8 @@ async function main(){
   }
   window.addEventListener('keydown',e=>{
     if(suspended||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='Escape'&&!opacityPanel.hidden){revealPanel(false);eye.focus();return}
+    if(e.target===slider && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.code))return;
     if(e.code==='Space' && e.target.matches('button:focus-visible'))return;
     if(movement.includes(e.code)){
       keys.add(e.code);keylights();e.preventDefault();return;
@@ -262,7 +289,7 @@ async function main(){
       const speed=(held('ShiftLeft','ShiftRight')?8.2:4.55)*dt/Math.max(1,Math.hypot(dx,dz));
       const cs=Math.cos(view.yaw), sn=Math.sin(view.yaw);
       view.angle+=(dx*cs-dz*sn)*speed/view.radius;
-      view.radius=clamp(view.radius-(dz*cs+dx*sn)*speed,6.63,16.43);
+      view.radius=clamp(view.radius-(dz*cs+dx*sn)*speed,walkway.inside,walkway.outside);
       view.yaw+=dt*look*1.82;
       view.pitch=clamp(view.pitch+dt*tilt*1.52,-1.19,1.46);
       dirty=mirrorDirty=true;
@@ -288,10 +315,9 @@ async function main(){
     if(showUntil && now>=showUntil){hideHover();showUntil=0}
     step(dt);
     if(!paused){
-      time+=dt;
       brain.rotation.y=wrap(brain.rotation.y+Math.min(delta,500)*.001*Math.PI/62);
-      room.specks.time.value=time;
-    } else if(!dirty&&!mirrorDirty) return;
+    } else if(!dirty&&!mirrorDirty&&!opacityChanged) return;
+    opacityChanged=false;
     aim();
     // The floor reflects only the room. Never draw a second brain.
     if(mirrorDirty && (now-lastReflection>62||!dirty)){

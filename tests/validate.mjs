@@ -2,8 +2,8 @@
 import {readFile} from 'node:fs/promises';
 import {strict as assert} from 'node:assert';
 import * as T from '../vendor/three.module.min.js';
-import {createBrain} from '../brain.js';
-import {bayAngle,wallDistance} from '../rotunda.js';
+import {createBrain,startingOpacity} from '../brain.js';
+import {bayAngle,wallDistance,walkway,plateSize,plateHeight,destination} from '../rotunda.js';
 
 const root=new URL('../',import.meta.url);
 const read=path=>readFile(new URL(path,root));
@@ -29,8 +29,13 @@ const nativeFetch=globalThis.fetch;
 globalThis.fetch=async path=>new Response(await read(path));
 for(const compact of [false,true]){
   const brain=await createBrain(compact);
+  assert.equal(brain.userData.opacity.value,startingOpacity);
+  assert.ok(startingOpacity>0 && startingOpacity<=.25);
   const parts=brain.children.filter(p=>p.material.colorWrite);
   assert.equal(parts.length,3);
+  for(const part of parts)assert.equal(part.material.uniforms.opacity,brain.userData.opacity);
+  brain.userData.opacity.value=0;
+  for(const part of parts)assert.equal(part.material.uniforms.opacity.value,0);
   let faces=0;
   for(const part of parts){
     const g=part.geometry;
@@ -49,16 +54,29 @@ for(const compact of [false,true]){
 globalThis.fetch=nativeFetch;
 const camera=new T.PerspectiveCamera(60,1.5,.05,94);
 for(let i=0;i<bays.length;i++){
-  const a=bayAngle(i), theta=Math.PI-a;
-  for(const [slot] of bays[i].entries()){
-    const offset=slot===0||bays[i].length===2?0:slot===1?-1.35:1.35;
-    const dist=slot===0?5.8:3.6, r=wallDistance-dist;
-    camera.position.set(r*Math.sin(theta),1.64,r*Math.cos(theta));
-    camera.rotation.set(Math.atan2(slot===0?2.7:.04,dist),theta+Math.PI-Math.atan2(offset,dist),0,'YXZ');
+  const a=bayAngle(i);
+  for(const [slot,number] of bays[i].entries()){
+    const dest=destination(bays,number);
+    assert.equal(dest.i,i);
+    const {angle,radius,yaw,pitch}=dest.view;
+    assert.ok(radius>=walkway.inside && radius<=walkway.outside);
+    camera.position.set(radius*Math.sin(angle),1.64,radius*Math.cos(angle));
+    camera.rotation.set(pitch,angle+yaw,0,'YXZ');
     camera.updateMatrixWorld();
-    const panel=new T.Vector3(wallDistance*Math.sin(a)+offset*Math.cos(a),slot===0?4.34:1.68,-wallDistance*Math.cos(a)+offset*Math.sin(a));
+    const uvX=slot===0||bays[i].length===2?.5:slot===1?.25:.75;
+    const uvY=slot===0?.672:.173;
+    const x=plateSize*(uvX-.5), y=plateHeight+plateSize*(uvY-.5);
+    const panel=new T.Vector3(wallDistance*Math.sin(a)+x*Math.cos(a),y,-wallDistance*Math.cos(a)+x*Math.sin(a));
     const pt=panel.project(camera);
     assert.ok(Math.abs(pt.x)<.01&&Math.abs(pt.y)<.02&&pt.z<1&&pt.z>0);
   }
 }
-console.log('All 53 destinations center on the requested diagram.');
+console.log('All 53 destinations are on the circular path and face the requested diagram.');
+for(const file of ['index.html','style.css','reader.css','mark.svg']){
+  const source=(await read(file)).toString();
+  for(const [,r,g,b] of source.matchAll(/#([\da-f]{2})([\da-f]{2})([\da-f]{2})(?:[\da-f]{2})?\b/ig))
+    assert.ok(r===g&&g===b,'Unexpected color in '+file);
+  for(const [,r,g,b] of source.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g))
+    assert.ok(r===g&&g===b,'Unexpected color in '+file);
+}
+console.log('Reader and gallery controls use only grayscale colors.');

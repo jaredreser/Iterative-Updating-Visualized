@@ -7,6 +7,6 @@
       <circle cx="14.1" cy="36.1" r="1.55" fill="currentColor"/>
     </g>
   </defs>
-  <use href="#half" color="#bdf8ff"/>
-  <use href="#half" transform="translate(56 0) scale(-1 1)" color="#95eaff"/>
+  <use href="#half" color="#ffffff"/>
+  <use href="#half" transform="translate(56 0) scale(-1 1)" color="#ffffff"/>
 </svg>
