@@ -1,0 +1,479 @@
+[
+  {
+    "number": 1,
+    "file": "01.webp",
+    "width": 975,
+    "height": 265,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image.png",
+    "title": "Two Ways to Update Memory",
+    "caption": "Follow three items across five moments. The top row replaces all three at each step, while the bottom row carries two forward."
+  },
+  {
+    "number": 2,
+    "file": "02.webp",
+    "width": 1106,
+    "height": 639,
+    "url": "https://aithought.com/wp-content/uploads/2022/03/iterative-updating-of-active-information-in-the-brain-1.jpg",
+    "title": "The Iterative Update Cycle",
+    "caption": "Each pass starts with the previous contents of working memory. Some items fade, others persist, and spreading activation brings new items into focus."
+  },
+  {
+    "number": 3,
+    "file": "03.webp",
+    "width": 975,
+    "height": 315,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-1.png",
+    "title": "The Multi-Store Model",
+    "caption": "In Atkinson and Shiffrin’s model, attention selects sensory information for short-term storage. Rehearsal helps keep it available."
+  },
+  {
+    "number": 4,
+    "file": "04.webp",
+    "width": 975,
+    "height": 481,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-2.png",
+    "title": "Components of Working Memory",
+    "caption": "Baddeley and Hitch distinguished verbal and visual storage from the processes that direct attention. A later addition, the episodic buffer, binds information across sources."
+  },
+  {
+    "number": 5,
+    "file": "05.webp",
+    "width": 975,
+    "height": 391,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image.png",
+    "title": "A Cognitive Architecture",
+    "caption": "The diagram pairs different kinds of memory with brain regions proposed to support them."
+  },
+  {
+    "number": 6,
+    "file": "06.webp",
+    "width": 975,
+    "height": 501,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-3.png",
+    "title": "Two Routes to Attention",
+    "caption": "Baars and Gage distinguish attention captured by a stimulus from attention directed by a goal. Both can shape what we retrieve from memory."
+  },
+  {
+    "number": 7,
+    "file": "07.webp",
+    "width": 725,
+    "height": 540,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-4.png",
+    "title": "The Global Workspace",
+    "caption": "In Baars’s model, specialized processes compete for access to a shared workspace. Information that reaches it becomes available to many other processes."
+  },
+  {
+    "number": 8,
+    "file": "08.webp",
+    "width": 975,
+    "height": 405,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-1.png",
+    "title": "Cowan’s Embedded Processes",
+    "caption": "Cowan places the focus of attention inside the activated portion of long-term memory. Only some of the information currently available receives attention."
+  },
+  {
+    "number": 9,
+    "file": "09.webp",
+    "width": 975,
+    "height": 611,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-2.png",
+    "title": "Forms of Human Memory",
+    "caption": "Trace the branches from sensory, short-term, and long-term memory to the more specific forms each includes."
+  },
+  {
+    "number": 10,
+    "file": "10.webp",
+    "width": 975,
+    "height": 365,
+    "url": "https://aithought.com/wp-content/uploads/2024/01/image.png",
+    "title": "Recurrent Activity",
+    "caption": "Follow one artificial neuron over time. Feedback through its activity and changes to its connection weights illustrate two ways information might persist."
+  },
+  {
+    "number": 11,
+    "file": "11.webp",
+    "width": 1200,
+    "height": 490,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/persistant-activity-2-recovered.jpg",
+    "title": "Sustained Firing",
+    "caption": "Each line marks the active interval of a hypothetical neuron. Ten of the twenty neurons are active at both marked moments."
+  },
+  {
+    "number": 12,
+    "file": "12.webp",
+    "width": 975,
+    "height": 205,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-5.png",
+    "title": "Overlapping Firing Intervals",
+    "caption": "Each arc spans one neuron’s period of activity. Dashed arcs mark cells that have stopped firing while other cells remain active."
+  },
+  {
+    "number": 13,
+    "file": "13.webp",
+    "width": 1100,
+    "height": 792,
+    "url": "https://aithought.com/wp-content/uploads/2024/01/persistant-activitycircles.png",
+    "title": "Shared Information",
+    "caption": "The smaller circles represent attention and the larger ones represent short-term memory. Their intersections show what two successive moments share."
+  },
+  {
+    "number": 14,
+    "file": "14.webp",
+    "width": 975,
+    "height": 473,
+    "url": "https://aithought.com/wp-content/uploads/2023/04/image-1.png",
+    "title": "The Focus of Attention",
+    "caption": "Read the white circles from one row to the next. As B leaves attention and F enters, C, D, and E remain active."
+  },
+  {
+    "number": 15,
+    "file": "15.webp",
+    "width": 975,
+    "height": 321,
+    "url": "https://aithought.com/wp-content/uploads/2023/09/image.png",
+    "title": "Watering a Plant",
+    "caption": "A wilted plant and dry soil bring water to mind. A watering can, a tilt, and a pour follow as the contents of attention change."
+  },
+  {
+    "number": 16,
+    "file": "16.webp",
+    "width": 975,
+    "height": 470,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-10.png",
+    "title": "Working Memory Capacity",
+    "caption": "The four examples vary how many items can be active together, from two to eight. A single replacement changes a different fraction of each set."
+  },
+  {
+    "number": 17,
+    "file": "17.webp",
+    "width": 975,
+    "height": 436,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-13.png",
+    "title": "Which Item Leaves?",
+    "caption": "An update can remove the oldest item, the newest, or one in between. In this model, relevance can matter more than arrival order."
+  },
+  {
+    "number": 18,
+    "file": "18.webp",
+    "width": 975,
+    "height": 329,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-11.png",
+    "title": "Responding to a Traffic Light",
+    "caption": "The letters S and C distinguish sensory input from internally selected concepts. Watch how a changing traffic signal and the distance to the intersection guide a driver’s decisions."
+  },
+  {
+    "number": 19,
+    "file": "19.webp",
+    "width": 975,
+    "height": 453,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-12.png",
+    "title": "Four Degrees of Change",
+    "caption": "Each sequence starts with four active items. Replacing one, two, three, or all four changes how much of the previous state survives."
+  },
+  {
+    "number": 20,
+    "file": "20.webp",
+    "width": 975,
+    "height": 479,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-7.png",
+    "title": "The Pace of Thought",
+    "caption": "The upper sequence replaces five of seven items per step. The lower sequence replaces two, preserving more of the same thought over time."
+  },
+  {
+    "number": 21,
+    "file": "21.webp",
+    "width": 975,
+    "height": 278,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-15.png",
+    "title": "Dopamine and Focus",
+    "caption": "The model proposes that a burst of dopamine could slow replacement in working memory. In the middle of this sequence, six of seven items persist at each step."
+  },
+  {
+    "number": 22,
+    "file": "22.webp",
+    "width": 975,
+    "height": 287,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-8.png",
+    "title": "Boundaries Between Thoughts",
+    "caption": "Look for abrupt changes among the smaller updates. The model treats these breaks as possible boundaries between one thought and the next."
+  },
+  {
+    "number": 23,
+    "file": "23.webp",
+    "width": 975,
+    "height": 433,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-16.png",
+    "title": "James’s Sliding Ruler",
+    "caption": "Imagine sliding a ruler along a row of dots. Each move brings a new dot into view while most of the earlier dots remain under the ruler."
+  },
+  {
+    "number": 24,
+    "file": "24.webp",
+    "width": 975,
+    "height": 200,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-9.png",
+    "title": "From Neurons to Concepts",
+    "caption": "The five panels move from a single neuron to local assemblies, distributed ensembles, and finally a changing set of concepts in attention."
+  },
+  {
+    "number": 25,
+    "file": "25.webp",
+    "width": 1200,
+    "height": 523,
+    "url": "https://aithought.com/wp-content/uploads/2022/03/11.-coactive-neural-assemblies-and-ensembles-in-working-memory-and-the-focus-of-attention-1.jpg",
+    "title": "Coactive Assemblies",
+    "caption": "The two brains show a proposed pattern of activity at successive moments. Assemblies for C, D, and E stay active as B gives way to F."
+  },
+  {
+    "number": 26,
+    "file": "26.webp",
+    "width": 975,
+    "height": 678,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-18.png",
+    "title": "A Web of Associations",
+    "caption": "Think of red, a truck, a siren, and fire together. Their associations converge on firefighters, a likely next idea."
+  },
+  {
+    "number": 27,
+    "file": "27.webp",
+    "width": 975,
+    "height": 555,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-10.png",
+    "title": "Multiassociative Search",
+    "caption": "Each active concept has many possible associations. Taken together, B, C, D, and E favor the assemblies that represent F."
+  },
+  {
+    "number": 28,
+    "file": "28.webp",
+    "width": 975,
+    "height": 262,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-1.png",
+    "title": "Shifting Influence",
+    "caption": "When T enters attention, it reinforces some earlier items more than others. The widths of the lines below indicate their changing influence on the next selection."
+  },
+  {
+    "number": 29,
+    "file": "29.webp",
+    "width": 975,
+    "height": 477,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-11.png",
+    "title": "One Cycle of Search",
+    "caption": "Attention, short-term memory, and several other brain systems contribute to a search. In this example, two of five candidates enter the next state."
+  },
+  {
+    "number": 30,
+    "file": "30.webp",
+    "width": 1200,
+    "height": 545,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/fig-26.jpg",
+    "title": "Context and Response",
+    "caption": "An earlier event changes the meaning of a later one. The arcs show how different combinations of recent events could call for different responses."
+  },
+  {
+    "number": 31,
+    "file": "31.webp",
+    "width": 975,
+    "height": 493,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-20.png",
+    "title": "Combining Partial Solutions",
+    "caption": "An initial solution waits in short-term memory while attention turns to a related problem. Parts of both solutions then combine in a final round of reasoning."
+  },
+  {
+    "number": 32,
+    "file": "32.webp",
+    "width": 944,
+    "height": 506,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-21.png",
+    "title": "Replaying a Sequence",
+    "caption": "After a different thought intervenes, the original sequence starts again. The same items enter and leave in the same order."
+  },
+  {
+    "number": 33,
+    "file": "33.webp",
+    "width": 941,
+    "height": 536,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-22.png",
+    "title": "Resuming a Thought",
+    "caption": "The first thought pauses at the fourth step. After an interruption, its last set of items returns and the sequence continues."
+  },
+  {
+    "number": 34,
+    "file": "34.webp",
+    "width": 937,
+    "height": 535,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-23.png",
+    "title": "Branching from an Earlier Step",
+    "caption": "The sequence returns to its fourth step and follows a different path. This illustrates how a person might reconsider an intermediate decision."
+  },
+  {
+    "number": 35,
+    "file": "35.webp",
+    "width": 975,
+    "height": 516,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-24.png",
+    "title": "Switching Between Tasks",
+    "caption": "Two independent lines of thought alternate every three steps. Each resumes while the other waits."
+  },
+  {
+    "number": 36,
+    "file": "36.webp",
+    "width": 913,
+    "height": 524,
+    "url": "https://aithought.com/wp-content/uploads/2023/02/eelaboration-1.png",
+    "title": "Elaborating on an Idea",
+    "caption": "Three items remain active throughout the sequence. The other items change, bringing those three into different contexts."
+  },
+  {
+    "number": 37,
+    "file": "37.webp",
+    "width": 913,
+    "height": 521,
+    "url": "https://aithought.com/wp-content/uploads/2023/02/erevisit.png",
+    "title": "Returning to the Premise",
+    "caption": "The opening ideas return near the end of the sequence. This gives the thinker a chance to compare the result with the original premise."
+  },
+  {
+    "number": 38,
+    "file": "38.webp",
+    "width": 975,
+    "height": 557,
+    "url": "https://aithought.com/wp-content/uploads/2023/03/image-1.png",
+    "title": "Learning a Shortcut",
+    "caption": "After a solution has been learned, the original cues may bring it back directly. The intermediate steps can drop out of conscious attention."
+  },
+  {
+    "number": 39,
+    "file": "39.webp",
+    "width": 975,
+    "height": 513,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-2.png",
+    "title": "Using a Familiar Schema",
+    "caption": "A familiar pattern enters an ongoing thought. Elements of that pattern help organize what comes next."
+  },
+  {
+    "number": 40,
+    "file": "40.webp",
+    "width": 975,
+    "height": 554,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-3.png",
+    "title": "Transfer Learning",
+    "caption": "A later situation shares just half of the original starting items. That overlap allows part of an earlier solution to guide the new one."
+  },
+  {
+    "number": 41,
+    "file": "41.webp",
+    "width": 975,
+    "height": 556,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-5.png",
+    "title": "Trying Alternatives",
+    "caption": "When a proposed answer proves unsuitable, the model suppresses it. The remaining items can then bring another candidate to mind."
+  },
+  {
+    "number": 42,
+    "file": "42.webp",
+    "width": 975,
+    "height": 284,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-6.png",
+    "title": "Planning Ahead",
+    "caption": "Compare the overlap between consecutive steps in each row. A plan can develop when earlier decisions remain available to guide later ones."
+  },
+  {
+    "number": 43,
+    "file": "43.webp",
+    "width": 975,
+    "height": 600,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-12.png",
+    "title": "A Common Explanation",
+    "caption": "Two different starting points lead to the same idea. The shared concept offers a possible explanation for both situations."
+  },
+  {
+    "number": 44,
+    "file": "44.webp",
+    "width": 974,
+    "height": 643,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-26.png",
+    "title": "Testing the Model",
+    "caption": "These simulated recordings illustrate a prediction of the model. Groups of neurons would begin firing at staggered times, so that several groups remain active across each update."
+  },
+  {
+    "number": 45,
+    "file": "45.webp",
+    "width": 975,
+    "height": 442,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-7.png",
+    "title": "A Language Model",
+    "caption": "This simplified transformer diagram follows information from a sequence of tokens through hidden layers to a prediction of the next token."
+  },
+  {
+    "number": 46,
+    "file": "46.webp",
+    "width": 975,
+    "height": 463,
+    "url": "https://aithought.com/wp-content/uploads/2024/10/image-8.png",
+    "title": "An Iterative Network",
+    "caption": "A proposed network feeds its internal representations back into the next update. A separate output path can guide an action."
+  },
+  {
+    "number": 47,
+    "file": "47.webp",
+    "width": 975,
+    "height": 515,
+    "url": "https://aithought.com/wp-content/uploads/2023/11/image-27.png",
+    "title": "Recognition and Action",
+    "caption": "Signals for two wings and a beak converge on the recognition of a bird. A decision to grasp a bow then branches into commands for individual fingers."
+  },
+  {
+    "number": 48,
+    "file": "48.webp",
+    "width": 975,
+    "height": 627,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-13.png",
+    "title": "Linking Specialized Networks",
+    "caption": "Specialized networks receive different kinds of input. Connections in both directions allow them to combine information and send feedback."
+  },
+  {
+    "number": 49,
+    "file": "49.webp",
+    "width": 975,
+    "height": 548,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-15.png",
+    "title": "Mental Imagery",
+    "caption": "An active set of ideas helps construct a visual image. Features of that image can then bring a new idea into attention and change the next image."
+  },
+  {
+    "number": 50,
+    "file": "50.webp",
+    "width": 1200,
+    "height": 573,
+    "url": "https://aithought.com/wp-content/uploads/2023/05/ai-agent-5-1.jpg",
+    "title": "Capacity and Persistence",
+    "caption": "Four hypothetical examples vary how many items stay active and how quickly they change. The final panel imagines an AI with greater capacity and persistence."
+  },
+  {
+    "number": 51,
+    "file": "51.webp",
+    "width": 1200,
+    "height": 917,
+    "url": "https://aithought.com/wp-content/uploads/2023/09/ai-comparison-5.jpg",
+    "title": "Ten Seconds of Overlap",
+    "caption": "The circles and arcs compare how much information might persist across ten seconds in four hypothetical systems."
+  },
+  {
+    "number": 52,
+    "file": "52.webp",
+    "width": 1200,
+    "height": 654,
+    "url": "https://aithought.com/wp-content/uploads/2022/03/21.-imagery-and-behavior-in-the-iterative-updating-model-of-working-sensory-and-short-term-memory.jpg",
+    "title": "Imagery and Behavior",
+    "caption": "Successive changes in working memory guide visual imagery and motor activity. Each partial update can refine an image or advance a movement."
+  },
+  {
+    "number": 53,
+    "file": "53.webp",
+    "width": 975,
+    "height": 548,
+    "url": "https://aithought.com/wp-content/uploads/2023/12/image-16.png",
+    "title": "Two Memory Stores in Motion",
+    "caption": "White circles mark items in focus, gray circles mark those still available in short-term memory, and black circles mark inactive items. An item can leave attention and later return."
+  }
+]

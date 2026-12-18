@@ -1,0 +1,329 @@
+import * as T from './vendor/three.module.min.js';
+import {createBrain} from './brain.js';
+import {makeRoom, bayAngle, wallDistance} from './rotunda.js';
+import {createReader} from './reader.js';
+
+const $=id=>document.getElementById(id);
+const status=$('status'), canvas=$('world'), guide=$('guide');
+const json=async path=>{
+  const r=await fetch(path);
+  if(!r.ok)throw new Error('Unable to load '+path);
+  return r.json();
+};
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const touch=matchMedia('(pointer:coarse)').matches;
+const clamp=T.MathUtils.clamp;
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+let reader,travel=()=>{},suspend=()=>{};
+
+$('help').onclick=()=>{suspend(true);guide.showModal()};
+guide.addEventListener('close',()=>suspend(false));
+guide.onclick=e=>{if(e.target===guide) {
+  const b=guide.getBoundingClientRect();
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) guide.close();
+}};
+function error(message){
+  status.classList.remove('loaded');
+  status.replaceChildren(document.createTextNode(message));
+  const retry=document.createElement('button');
+  retry.className='glass';retry.style.padding='0 20px';
+  retry.textContent='Reload';retry.onclick=()=>location.reload();
+  status.append(retry);
+}
+async function main(){
+  const [figures,bays]=await Promise.all([json('./art/figures.json'),json('./art/bays.json')]);
+  reader=createReader(figures,n=>travel(n),v=>suspend(v));
+  $('figures').onclick=()=>reader.openIndex();
+
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(62,1,.05,94);
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:!touch,powerPreference:'default'});
+  if(!context){
+    $('pause').hidden=$('home').hidden=$('controls').hidden=true;
+    document.querySelector('.reader-travel').hidden=true;
+    error('The 3D gallery needs WebGL 2. You can still browse Figures.');
+    return;
+  }
+  const renderer=new T.WebGLRenderer({canvas,context,antialias:!touch,alpha:false});
+  // On machines without an accelerated driver, avoid the cost of the large mesh.
+  const info=context.getExtension('WEBGL_debug_renderer_info');
+  const software=!!info && /SwiftShader|llvmpipe|software/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  const compact=touch||software;
+  renderer.setClearColor(0x071525);
+  const [room,brain]=await Promise.all([makeRoom(scene,bays),createBrain(compact)]);
+  const moving=new T.Scene();
+  moving.add(brain,room.specks.object);
+  // Once the viewer stops walking, keep the opaque architecture in a
+  // texture. Only the sculpture and the faint dust need to animate.
+  const backdrop=new T.WebGLRenderTarget(1,1,{samples:compact?0:2});
+  const copy=new T.Scene(), flat=new T.Camera();
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{room:{value:backdrop.texture}},depthTest:false,depthWrite:false,
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:'varying vec2 v;uniform sampler2D room;void main(){gl_FragColor=texture2D(room,v);}'
+  }));
+  quad.frustumCulled=false;copy.add(quad);
+  let sync;
+  renderer.autoClear=false;
+  const initialY=brain.rotation.y;
+  const initial={angle:0,radius:14.55,yaw:0,pitch:.219};
+  const view={...initial};
+  const keys=new Set(), stick={x:0,y:0,id:null},pointer=new T.Vector2(),ray=new T.Raycaster();
+  const keyLabels=[...document.querySelectorAll('#tips kbd')];
+  let drag=null, target=null, paused=false, suspended=false, dirty=true, mirrorDirty=true;
+  let hover=null, last=0, time=0, lastReflection=-Infinity, ratioCap=software?.95:touch?1.45:1.65;
+  let frameTotal=0, frameCount=0, showUntil=0;
+  const size=new T.Vector2();
+  function layout(){
+    const w=innerWidth, h=innerHeight;
+    camera.aspect=w/h;
+    const a=camera.aspect;
+    camera.fov=Math.min(103,Math.max(60,2*Math.atan(.468/a)*180/Math.PI));
+    camera.updateProjectionMatrix();
+    // Cap fill rate independently of hardware pixel density on high-DPI screens.
+    const pixelLimit=touch?1400000:2350000;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,ratioCap,Math.sqrt(pixelLimit/(w*h))));
+    renderer.setSize(w,h,false);
+    renderer.getDrawingBufferSize(size);
+    backdrop.setSize(size.x,size.y);
+    room.resize(size.x,size.y,renderer.getPixelRatio());
+    dirty=mirrorDirty=true;
+  }
+  layout();window.addEventListener('resize',layout);
+  function aim(){
+    const {angle,radius,yaw,pitch}=view;
+    camera.position.set(radius*Math.sin(angle),1.64,radius*Math.cos(angle));
+    camera.rotation.set(pitch,angle+yaw,0,'YXZ');
+    camera.updateMatrixWorld();
+    const r=14+(radius-6)*1.38;
+    $('arrow').setAttribute('transform','translate('+(40+Math.sin(angle)*r)+' '+(40+Math.cos(angle)*r)+') rotate('+(-(angle+yaw)*180/Math.PI)+')');
+  }
+  function hideHover(){
+    if(hover) hover.material.uniforms.highlight.value=0;
+    if(hover) dirty=true;
+    hover=null; $('hover').hidden=true;canvas.classList.remove('pointing');
+  }
+  function stopMoving(){
+    keys.clear();keyLabels.forEach(k=>k.classList.remove('down'));
+    drag=null;canvas.classList.remove('grabbing');
+    stick.x=stick.y=0;stick.id=null;$('knob').style.transform='';
+    hideHover();
+  }
+  suspend=state=>{
+    suspended=state;stopMoving();
+    if(!state){last=0;dirty=mirrorDirty=true}
+  };
+  window.addEventListener('blur',stopMoving);
+  document.addEventListener('visibilitychange',()=>{stopMoving();last=0;dirty=true});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();sync=null;suspend(true);error('Graphics paused. Restoring the gallery…')});
+  canvas.addEventListener('webglcontextrestored',()=>{status.classList.add('loaded');suspend(false)});
+  function animateTo(next){
+    hideHover(); const from={...view}, to={...view,...next};
+    to.angle=from.angle+wrap(to.angle-from.angle);
+    to.yaw=from.yaw+wrap(to.yaw-from.yaw);
+    if(reduced){Object.assign(view,to);target=null}
+    else target={from,to,elapsed:0};
+    dirty=mirrorDirty=true;
+  }
+  function turn(){
+    const out=Math.cos(view.yaw)>0;
+    animateTo({yaw:out?Math.PI:0,pitch:out?Math.atan2(1.66,wallDistance-view.radius):Math.atan2(3,view.radius)});
+  }
+  $('turn').onclick=$('turnMobile').onclick=turn;
+  $('home').onclick=()=>{
+    target=null;Object.assign(view,initial);brain.rotation.y=initialY;
+    guide.close();dirty=mirrorDirty=true;
+  };
+  travel=n=>{
+    const i=bays.findIndex(plates=>plates.includes(n));
+    if(i<0)return;
+    const slot=bays[i].indexOf(n), dist=slot===0?5.8:3.6;
+    const shift=slot===0||bays[i].length<3?0:slot===1?-1.35:1.35;
+    Object.assign(view,{angle:Math.PI-bayAngle(i),radius:wallDistance-dist,
+      yaw:Math.PI-Math.atan2(shift,dist),pitch:Math.atan2(slot===0?2.7:.04,dist)});
+    target=null;dirty=mirrorDirty=true;
+    hover=room.plates[i];hover.material.uniforms.highlight.value=1;
+    showUntil=performance.now()+1500;
+    canvas.focus({preventScroll:true});
+  };
+  function pause(v){
+    paused=v;
+    $('pause').classList.toggle('stopped',v);
+    const text=v?'Resume rotation':'Pause rotation';
+    $('pause').title=text+' (P)';$('pause').setAttribute('aria-label',text);
+    dirty=true;
+  }
+  $('pause').onclick=()=>pause(!paused);
+  pause(reduced);
+  const full=$('fullscreen');
+  full.hidden=!document.fullscreenEnabled;
+  full.onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen()}
+    catch{full.hidden=true}
+  };
+  document.addEventListener('fullscreenchange',()=>{
+    const on=!!document.fullscreenElement;
+    full.title=on?'Exit fullscreen':'Fullscreen';full.setAttribute('aria-label',full.title);
+    full.querySelector('path').setAttribute('d',on?'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5':'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5');
+    layout();
+  });
+  function pick(x,y){
+    pointer.set(x/innerWidth*2-1,1-y/innerHeight*2);
+    ray.setFromCamera(pointer,camera);
+    const hit=ray.intersectObjects(room.plates,false)[0];
+    if(!hit)return;
+    // Only test the anatomical mesh on rays that pass through its bounds.
+    for (const part of brain.children){
+      if(!part.material.colorWrite)continue;
+      const contact=ray.intersectObject(part,false)[0];
+      if(contact && contact.distance<hit.distance)return;
+    }
+    const list=hit.object.userData.figures;
+    const n=hit.uv.y>.345 ? list[0] : (list.length===2||hit.uv.x<.5 ? list[1]:list[2]);
+    return {plate:hit.object,figure:figures[n-1]};
+  }
+  function indicate(x,y){
+    const hit=pick(x,y);
+    if(!hit){hideHover();return}
+    if(hover!==hit.plate)hideHover();
+    hover=hit.plate; hover.material.uniforms.highlight.value=1;
+    showUntil=0; dirty=true;
+    const h=$('hover');
+    h.textContent='Fig. '+hit.figure.number+' · '+hit.figure.title;
+    h.hidden=false;h.style.left=clamp(x+16,8,innerWidth-h.offsetWidth-10)+'px';
+    h.style.top=Math.min(y+20,innerHeight-48)+'px';
+    canvas.classList.add('pointing');
+  }
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||drag)return;
+    canvas.setPointerCapture(e.pointerId); hideHover();target=null;
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:view.yaw,pitch:view.pitch,moved:false};
+    canvas.classList.add('grabbing');
+  };
+  canvas.onpointermove=e=>{
+    if(!drag){if(e.pointerType==='mouse')indicate(e.clientX,e.clientY);return}
+    if(drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)<5&&!drag.moved)return;
+    drag.moved=true;
+    const sens=2.8/Math.max(530,Math.min(innerWidth,innerHeight));
+    view.yaw=drag.yaw+dx*sens;view.pitch=clamp(drag.pitch+dy*sens,-1.19,1.46);
+    dirty=mirrorDirty=true;
+  };
+  canvas.onpointerleave=hideHover;
+  canvas.onpointerup=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const tap=!drag.moved;drag=null;canvas.classList.remove('grabbing');
+    if(tap){const hit=pick(e.clientX,e.clientY); if(hit)reader.openFigure(hit.figure.number)}
+  };
+  canvas.onlostpointercapture=e=>{
+    if(drag?.id===e.pointerId){drag=null;canvas.classList.remove('grabbing')}
+  };
+  const joystick=$('joystick');
+  function push(e){
+    if(e.pointerId!==stick.id)return;
+    const box=joystick.getBoundingClientRect();
+    let x=(e.clientX-box.x-box.width/2), y=(e.clientY-box.y-box.height/2);
+    const len=Math.max(1,Math.hypot(x,y)/(box.width*.3));
+    x/=len;y/=len;
+    $('knob').style.transform='translate('+x+'px,'+y+'px)';
+    stick.x=x/(box.width*.3);stick.y=-y/(box.width*.3);
+  }
+  joystick.onpointerdown=e=>{
+    if(stick.id!==null)return;
+    stick.id=e.pointerId;joystick.setPointerCapture(e.pointerId);push(e);
+  };
+  joystick.onpointermove=push;
+  joystick.onlostpointercapture=()=>{stick.x=stick.y=0;stick.id=null;$('knob').style.transform=''};
+  const movement=['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyI','KeyJ','KeyK','KeyL','ShiftLeft','ShiftRight'];
+  function keylights(){
+    keyLabels.forEach(k=>k.classList.toggle('down',keys.has('Key'+k.textContent)));
+  }
+  window.addEventListener('keydown',e=>{
+    if(suspended||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='Space' && e.target.matches('button:focus-visible'))return;
+    if(movement.includes(e.code)){
+      keys.add(e.code);keylights();e.preventDefault();return;
+    }
+    if(e.repeat)return;
+    if(e.code==='Space'){turn();e.preventDefault()}
+    if(e.code==='KeyP')pause(!paused);
+    if(e.code==='KeyF')reader.openIndex();
+    if(e.code==='KeyH')$('help').click();
+  });
+  window.addEventListener('keyup',e=>{keys.delete(e.code);keylights()});
+  const held=(...codes)=>Number(codes.some(k=>keys.has(k)));
+  function step(dt){
+    const dx=stick.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
+    const dz=stick.y+held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
+    const look=held('KeyJ')-held('KeyL'), tilt=held('KeyI')-held('KeyK');
+    if(dx||dz||look||tilt){
+      target=null;hideHover();
+      const speed=(held('ShiftLeft','ShiftRight')?8.2:4.55)*dt/Math.max(1,Math.hypot(dx,dz));
+      const cs=Math.cos(view.yaw), sn=Math.sin(view.yaw);
+      view.angle+=(dx*cs-dz*sn)*speed/view.radius;
+      view.radius=clamp(view.radius-(dz*cs+dx*sn)*speed,6.63,16.43);
+      view.yaw+=dt*look*1.82;
+      view.pitch=clamp(view.pitch+dt*tilt*1.52,-1.19,1.46);
+      dirty=mirrorDirty=true;
+    }else if(target){
+      target.elapsed+=dt;
+      const t=Math.min(1,target.elapsed/.68), s=t*t*(3-2*t);
+      for(const k in view) view[k]=T.MathUtils.lerp(target.from[k],target.to[k],s);
+      if(t>=1)target=null;
+      dirty=mirrorDirty=true;
+    }
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(suspended||document.hidden)return;
+    if(sync) {
+      const result=context.clientWaitSync(sync,0,0);
+      if(result===context.TIMEOUT_EXPIRED)return;
+      context.deleteSync(sync);sync=null;
+    }
+    const delta=last?now-last:16.67;
+    if(last && delta<(touch?30:15.3))return;
+    const dt=Math.min(.15,delta*.001);last=now;
+    if(showUntil && now>=showUntil){hideHover();showUntil=0}
+    step(dt);
+    if(!paused){
+      time+=dt;
+      brain.rotation.y=wrap(brain.rotation.y+Math.min(delta,500)*.001*Math.PI/62);
+      room.specks.time.value=time;
+    } else if(!dirty&&!mirrorDirty) return;
+    aim();
+    // The floor reflects only the room. Never draw a second brain.
+    if(mirrorDirty && (now-lastReflection>62||!dirty)){
+      renderer.autoClear=true;
+      room.reflect(renderer,camera);lastReflection=now;mirrorDirty=false;
+      renderer.autoClear=false;
+      dirty=true;
+    }
+    if(dirty){
+      renderer.setRenderTarget(backdrop);
+      renderer.clear();renderer.render(scene,camera);
+      renderer.setRenderTarget(null);dirty=false;
+    }
+    renderer.clear();renderer.render(copy,flat);renderer.render(moving,camera);
+    // Don't queue stale camera views if a mobile or software GPU is busy.
+    sync=context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE,0);
+    context.flush();
+    if(!paused){
+      frameTotal+=Math.min(160,delta);frameCount++;
+      if(frameCount===30){
+        const avg=frameTotal/frameCount;
+        if(avg>(touch?46:30) && renderer.getPixelRatio()>.88) {
+          ratioCap=Math.max(.85,renderer.getPixelRatio()*.84);layout();
+        }
+        frameCount=frameTotal=0;
+      }
+    }
+  }
+  frame(performance.now());
+  status.classList.add('loaded');
+}
+main().catch(e=>{
+  console.error(e);
+  error('The gallery could not finish loading.');
+});
